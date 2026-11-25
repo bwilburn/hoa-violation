@@ -465,4 +465,65 @@ public class HoaTests {
         }
         helper.succeed();
     }
+
+    /**
+     * Lays every one of the mod's recipes out on a crafting grid and asks the game what it makes.
+     * It must be that recipe and no other, so nothing here can collide with a vanilla recipe (or with each other).
+     */
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void recipesDoNotCollide(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var manager = level.getServer().getRecipeManager();
+        int checked = 0;
+        for (net.minecraft.world.item.crafting.RecipeHolder<?> holder : manager.getRecipes()) {
+            if (!holder.id().getNamespace().equals(HoaViolation.MODID)
+                    || !(holder.value() instanceof net.minecraft.world.item.crafting.CraftingRecipe recipe)) {
+                continue;
+            }
+            int width = 3;
+            int height = 3;
+            if (recipe instanceof net.minecraft.world.item.crafting.ShapedRecipe shaped) {
+                width = shaped.getWidth();
+                height = shaped.getHeight();
+            }
+            java.util.List<ItemStack> grid = new java.util.ArrayList<>(java.util.Collections.nCopies(width * height, ItemStack.EMPTY));
+            var ingredients = recipe.getIngredients();
+            for (int i = 0; i < ingredients.size() && i < grid.size(); i++) {
+                if (!ingredients.get(i).isEmpty()) {
+                    grid.set(i, ingredients.get(i).getItems()[0].copy());
+                }
+            }
+            var input = net.minecraft.world.item.crafting.CraftingInput.of(width, height, grid);
+            var matches = manager.getRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level);
+            helper.assertTrue(matches.size() == 1 && matches.get(0).id().equals(holder.id()),
+                    holder.id() + " should be the only recipe for its ingredients, but the game found "
+                            + matches.stream().map(m -> m.id().toString()).toList());
+            checked++;
+        }
+        helper.assertTrue(checked == 38, "expected to check 38 recipes, checked " + checked);
+        helper.succeed();
+    }
+
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void gnomesTurnUpInVillageChests(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        LootTable table = level.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE,
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("chests/village/village_plains_house")));
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
+                        Vec3.atCenterOf(helper.absolutePos(MID)))
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        int gnomes = 0;
+        int chests = 400;
+        for (int i = 0; i < chests; i++) {
+            for (ItemStack stack : table.getRandomItems(params)) {
+                if (stack.getItem() instanceof net.minecraft.world.item.BlockItem item && item.getBlock() instanceof GnomeBlock) {
+                    gnomes++;
+                }
+            }
+        }
+        helper.assertTrue(gnomes > 20 && gnomes < 200, "about one village chest in five should hold a gnome; got "
+                + gnomes + " in " + chests);
+        helper.succeed();
+    }
 }

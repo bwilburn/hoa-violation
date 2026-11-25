@@ -5,6 +5,12 @@ import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.entries.EmptyLootItem;
+import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
+import net.neoforged.neoforge.event.LootTableLoadEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 
 /** Game-bus events. Registered in HoaViolation's constructor. */
@@ -31,5 +37,22 @@ public final class GameEvents {
         if (phantom.level() instanceof ServerLevel level && owlNear(level, player.blockPosition())) {
             event.setCanceled(true);
         }
+    }
+
+    /** Garden gnomes turn up now and then in village chests: about one chest in five has one. */
+    @SubscribeEvent
+    public static void onLootTableLoad(LootTableLoadEvent event) {
+        ResourceLocation name = event.getName();
+        if (!name.getNamespace().equals("minecraft") || !name.getPath().startsWith("chests/village/")) {
+            return;
+        }
+        event.getTable().addPool(LootPool.lootPool()
+                .setRolls(ConstantValue.exactly(1.0f))
+                .add(EmptyLootItem.emptyItem().setWeight(16))
+                .add(LootItem.lootTableItem(HoaViolation.GNOME_FISHING.get()).setWeight(1))
+                .add(LootItem.lootTableItem(HoaViolation.GNOME_WHEELBARROW.get()).setWeight(1))
+                .add(LootItem.lootTableItem(HoaViolation.GNOME_NAPPING.get()).setWeight(1))
+                .add(LootItem.lootTableItem(HoaViolation.GNOME_LANTERN.get()).setWeight(1))
+                .build());
     }
 }
