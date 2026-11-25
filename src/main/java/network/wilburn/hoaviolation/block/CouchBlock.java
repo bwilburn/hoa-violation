@@ -95,6 +95,22 @@ public class CouchBlock extends Block {
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
     }
 
+    /**
+     * The left half is the one that drops the couch; whichever half is broken, the other follows.
+     * In creative nothing should drop, so breaking the right half takes the left away quietly first.
+     */
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide && player.isCreative() && state.getValue(PART) == Part.RIGHT) {
+            BlockPos other = pos.relative(towardOtherHalf(state));
+            BlockState otherState = level.getBlockState(other);
+            if (otherState.is(this) && otherState.getValue(PART) == Part.LEFT) {
+                level.setBlock(other, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;

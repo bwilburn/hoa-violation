@@ -49,6 +49,7 @@ import network.wilburn.hoaviolation.block.PlanterBlockEntity;
 import network.wilburn.hoaviolation.block.StringLightsBlock;
 import network.wilburn.hoaviolation.block.TireBlock;
 import network.wilburn.hoaviolation.block.ZapperBlock;
+import network.wilburn.hoaviolation.entity.InspectorEntity;
 import network.wilburn.hoaviolation.entity.SeatEntity;
 import network.wilburn.hoaviolation.hoa.LotSurvey;
 import network.wilburn.hoaviolation.item.MowerItem;
@@ -57,17 +58,18 @@ import network.wilburn.hoaviolation.item.NoticeItem;
 /**
  * Server-side checks, run by `./gradlew runGameTestServer` (CI does this on every push).
  * Only registered when game tests are switched on, so they never run on the real server.
- * The arena ("lawn") is a 9x9 patch of grass blocks, open to the sky; (4, 1, 4) is its middle.
+ * The arena ("lawn") is a 9x9 patch of grass blocks, open to the sky. A test's origin is the block under the
+ * arena's corner, so the turf is at y = 1 and (4, 2, 4) is the middle of the lawn, standing on it.
  */
 @GameTestHolder(HoaViolation.MODID)
 @PrefixGameTestTemplate(false)
 public class HoaTests {
-    private static final BlockPos MID = new BlockPos(4, 1, 4);
+    private static final BlockPos MID = new BlockPos(4, 2, 4);
 
     private static ServerPlayer player(GameTestHelper helper) {
         ServerPlayer p = helper.makeMockServerPlayerInLevel();
         p.setGameMode(GameType.SURVIVAL);
-        Vec3 at = helper.absoluteVec(new Vec3(1.5, 1.0, 1.5));
+        Vec3 at = helper.absoluteVec(new Vec3(1.5, 2.0, 1.5));
         p.teleportTo(at.x, at.y, at.z);
         p.getInventory().clearContent();
         return p;
@@ -149,14 +151,14 @@ public class HoaTests {
         helper.assertTrue(helper.getBlockState(MID).getValue(FlamingoBlock.POSE) == FlamingoBlock.Pose.DOWN, "dyeing keeps the pose");
 
         // the flock: one where you click, two beside it
-        BlockPos floor = new BlockPos(6, 0, 6);
+        BlockPos floor = new BlockPos(6, 1, 6);
         ItemStack flock = new ItemStack(HoaViolation.FLAMINGO_FLOCK.get());
         p.setItemInHand(InteractionHand.MAIN_HAND, flock);
         BlockPos abs = helper.absolutePos(floor);
         flock.useOn(new net.minecraft.world.item.context.UseOnContext(p, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(abs).add(0, 0.5, 0), Direction.UP, abs, false)));
         int found = 0;
-        for (BlockPos rel : BlockPos.betweenClosed(new BlockPos(5, 1, 5), new BlockPos(7, 1, 7))) {
+        for (BlockPos rel : BlockPos.betweenClosed(new BlockPos(5, 2, 5), new BlockPos(7, 2, 7))) {
             if (helper.getBlockState(rel).getBlock() instanceof FlamingoBlock) {
                 found++;
             }
@@ -170,7 +172,7 @@ public class HoaTests {
     @GameTest(template = "lawn", skyAccess = true)
     public static void plantersHoldPlantsAndTiresStack(GameTestHelper helper) {
         ServerPlayer p = player(helper);
-        BlockPos toilet = new BlockPos(2, 1, 4);
+        BlockPos toilet = new BlockPos(2, 2, 4);
         helper.setBlock(toilet, HoaViolation.TOILET_PLANTER.get());
         use(helper, toilet, p, new ItemStack(Items.STONE));
         PlanterBlockEntity bowl = helper.getBlockEntity(toilet);
@@ -264,9 +266,9 @@ public class HoaTests {
         helper.setBlock(MID, HoaViolation.BUG_ZAPPER.get());
         BlockPos abs = helper.absolutePos(MID);
         helper.assertFalse(ZapperBlock.zap(level, abs), "nothing to zap yet");
-        var chicken = helper.spawnWithNoFreeWill(EntityType.CHICKEN, new Vec3(5.5, 1.0, 5.5));
+        var chicken = helper.spawnWithNoFreeWill(EntityType.CHICKEN, new Vec3(5.5, 2.0, 5.5));
         helper.assertFalse(ZapperBlock.zap(level, abs), "chickens are not bugs");
-        Silverfish bug = helper.spawnWithNoFreeWill(EntityType.SILVERFISH, new Vec3(3.5, 1.0, 5.5));
+        Silverfish bug = helper.spawnWithNoFreeWill(EntityType.SILVERFISH, new Vec3(3.5, 2.0, 5.5));
         helper.assertTrue(ZapperBlock.zap(level, abs), "a silverfish in range gets zapped");
         helper.assertFalse(bug.isAlive(), "the silverfish should be dead");
         helper.assertTrue(chicken.isAlive(), "the chicken should be fine");
@@ -278,15 +280,17 @@ public class HoaTests {
     public static void gnomeTurnsOnlyWhenUnwatched(GameTestHelper helper) {
         ServerPlayer p = player(helper);
         BlockPos abs = helper.absolutePos(MID);
-        Vec3 west = helper.absoluteVec(new Vec3(1.5, 1.0, 4.5));
+        Vec3 west = helper.absoluteVec(new Vec3(1.5, 2.0, 4.5));
         // standing to the west, looking further west: back to the gnome
         p.teleportTo(helper.getLevel(), west.x, west.y, west.z, 90.0f, 0.0f);
+        p.setYHeadRot(90.0f);
         helper.assertFalse(GnomeBlock.isWatching(p, abs), "a player facing away is not watching");
         int wanted = GnomeBlock.wantedRotation(abs, 0, List.of(p));
         int toward = DecorBlock.rotationToward(abs, p.getX(), p.getZ());
         helper.assertTrue(wanted == toward && wanted != 0, "unwatched, the gnome turns to the player (wanted " + wanted + ")");
         // now looking east, straight at it
         p.teleportTo(helper.getLevel(), west.x, west.y, west.z, -90.0f, 0.0f);
+        p.setYHeadRot(-90.0f);
         helper.assertTrue(GnomeBlock.isWatching(p, abs), "a player facing it is watching");
         helper.assertTrue(GnomeBlock.wantedRotation(abs, 0, List.of(p)) == 0, "watched, the gnome stays put");
         helper.succeed();
@@ -296,7 +300,7 @@ public class HoaTests {
     public static void owlIsFoundNearby(GameTestHelper helper) {
         helper.setBlock(MID, HoaViolation.PLASTIC_OWL.get());
         helper.runAfterDelay(5, () -> {
-            helper.assertTrue(GameEvents.owlNear(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1))),
+            helper.assertTrue(GameEvents.owlNear(helper.getLevel(), helper.absolutePos(new BlockPos(1, 2, 1))),
                     "an owl a few blocks away should be found");
             helper.succeed();
         });
@@ -312,12 +316,12 @@ public class HoaTests {
         helper.assertTrue(empty.tackiness() == 0 && empty.lawn() == 49 && empty.overgrown() == 0,
                 "a bare 7x7 lawn: " + empty);
 
-        helper.setBlock(new BlockPos(2, 1, 2), HoaViolation.TOILET_PLANTER.get());       // 4
-        helper.setBlock(new BlockPos(4, 1, 2), HoaViolation.MINECART_ON_BLOCKS.get());   // 5
-        helper.setBlock(new BlockPos(6, 1, 2), HoaViolation.PORCH_GOOSE.get());          // 2
-        helper.setBlock(new BlockPos(2, 1, 6), HoaViolation.GNOME_FISHING.get());        // 1
-        helper.setBlock(new BlockPos(4, 1, 6), HoaViolation.FLAMINGO.get());             // 1
-        helper.setBlock(new BlockPos(6, 1, 6), HoaViolation.INFLATABLE_GHOST.get());     // 3
+        helper.setBlock(new BlockPos(2, 2, 2), HoaViolation.TOILET_PLANTER.get());       // 4
+        helper.setBlock(new BlockPos(4, 2, 2), HoaViolation.MINECART_ON_BLOCKS.get());   // 5
+        helper.setBlock(new BlockPos(6, 2, 2), HoaViolation.PORCH_GOOSE.get());          // 2
+        helper.setBlock(new BlockPos(2, 2, 6), HoaViolation.GNOME_FISHING.get());        // 1
+        helper.setBlock(new BlockPos(4, 2, 6), HoaViolation.FLAMINGO.get());             // 1
+        helper.setBlock(new BlockPos(6, 2, 6), HoaViolation.INFLATABLE_GHOST.get());     // 3
         LotSurvey.Result decorated = LotSurvey.survey(level, center, 3);
         helper.assertTrue(decorated.tackiness() == 16, "tackiness should be 16, was " + decorated.tackiness());
         helper.assertTrue(decorated.minecart() && decorated.plumbing() && decorated.flamingos() == 1, "flags: " + decorated);
@@ -326,7 +330,7 @@ public class HoaTests {
         int planted = 0;
         for (int x = 1; x <= 7 && planted < 20; x++) {
             for (int z = 3; z <= 5 && planted < 20; z++) {
-                DoublePlantBlock.placeAt(level, Blocks.TALL_GRASS.defaultBlockState(), helper.absolutePos(new BlockPos(x, 1, z)), Block.UPDATE_ALL);
+                DoublePlantBlock.placeAt(level, Blocks.TALL_GRASS.defaultBlockState(), helper.absolutePos(new BlockPos(x, 2, z)), Block.UPDATE_ALL);
                 planted++;
             }
         }
@@ -340,7 +344,7 @@ public class HoaTests {
     public static void grassGrowsAndMowerCutsIt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos center = helper.absolutePos(MID);
-        BlockPos spot = helper.absolutePos(new BlockPos(5, 1, 5));
+        BlockPos spot = helper.absolutePos(new BlockPos(5, 2, 5));
         helper.assertTrue(LotSurvey.growAt(level, center, spot.getX(), spot.getZ()), "bare turf should sprout");
         helper.assertTrue(level.getBlockState(spot).is(Blocks.SHORT_GRASS), "first stage is short grass");
         helper.assertTrue(LotSurvey.growAt(level, center, spot.getX(), spot.getZ()), "short grass should grow");
@@ -348,8 +352,8 @@ public class HoaTests {
         helper.assertTrue(tall.is(Blocks.TALL_GRASS) && tall.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER, "second stage is tall grass");
         helper.assertFalse(LotSurvey.growAt(level, center, spot.getX(), spot.getZ()), "tall grass is as far as it goes");
 
-        helper.setBlock(new BlockPos(4, 1, 5), Blocks.SHORT_GRASS);
-        int[] cut = MowerItem.mow(level, helper.absolutePos(new BlockPos(4, 1, 4)));
+        helper.setBlock(new BlockPos(4, 2, 5), Blocks.SHORT_GRASS);
+        int[] cut = MowerItem.mow(level, helper.absolutePos(new BlockPos(4, 2, 4)));
         helper.assertTrue(cut[0] == 2 && cut[1] == 1, "the mower cuts both, one of them tall: " + cut[0] + "/" + cut[1]);
         helper.assertTrue(level.getBlockState(spot).isAir() && level.getBlockState(spot.above()).isAir(), "both halves of the tall grass are gone");
         helper.succeed();
@@ -359,7 +363,7 @@ public class HoaTests {
     public static void noticeGoesInTheBoxOrOnTheDoor(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer p = player(helper);
-        BlockPos box = new BlockPos(4, 1, 2);
+        BlockPos box = new BlockPos(4, 2, 2);
         helper.setBlock(box, HoaViolation.MAILBOX.get());
         MailboxBlockEntity mailbox = helper.getBlockEntity(box);
         mailbox.setOwner(p);
@@ -374,7 +378,7 @@ public class HoaTests {
         helper.assertTrue(p.getInventory().countItem(HoaViolation.VIOLATION_NOTICE.get()) == 1, "the player gets the notice");
 
         // a door placed by someone standing to its south (so the outside is the south side)
-        BlockPos door = new BlockPos(4, 1, 6);
+        BlockPos door = new BlockPos(4, 2, 6);
         BlockState lower = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH);
         helper.setBlock(door, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
         helper.setBlock(door.above(), lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
@@ -400,21 +404,42 @@ public class HoaTests {
     public static void dawnInspectionEndsInANotice(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer p = player(helper);
-        BlockPos box = new BlockPos(4, 1, 4);
+        BlockPos box = new BlockPos(4, 2, 4);
         helper.setBlock(box, HoaViolation.MAILBOX.get());
         MailboxBlockEntity mailbox = helper.getBlockEntity(box);
         mailbox.setOwner(p);
         // 5 + 5 + 4 + 3 + 3 = 20 points within a few blocks: at the limit
-        helper.setBlock(new BlockPos(2, 1, 2), HoaViolation.MINECART_ON_BLOCKS.get());
-        helper.setBlock(new BlockPos(6, 1, 2), HoaViolation.MINECART_ON_BLOCKS.get());
-        helper.setBlock(new BlockPos(2, 1, 6), HoaViolation.TOILET_PLANTER.get());
-        helper.setBlock(new BlockPos(6, 1, 6), HoaViolation.INFLATABLE_TURKEY.get());
-        helper.setBlock(new BlockPos(4, 1, 6), HoaViolation.INFLATABLE_SNOWMAN.get());
+        helper.setBlock(new BlockPos(2, 2, 2), HoaViolation.MINECART_ON_BLOCKS.get());
+        helper.setBlock(new BlockPos(6, 2, 2), HoaViolation.MINECART_ON_BLOCKS.get());
+        helper.setBlock(new BlockPos(2, 2, 6), HoaViolation.TOILET_PLANTER.get());
+        helper.setBlock(new BlockPos(6, 2, 6), HoaViolation.INFLATABLE_TURKEY.get());
+        helper.setBlock(new BlockPos(4, 2, 6), HoaViolation.INFLATABLE_SNOWMAN.get());
         LotSurvey.Result result = mailbox.inspect(level);
         helper.assertTrue(result.tackiness() >= 20 && result.tackyViolation(), "the lot should be over the limit: " + result);
-        // the inspector walks (or, boxed in by the test's walls, eventually just turns up) and leaves the notice
+        // out here the inspector may have nowhere to appear, in which case the notice is simply delivered
         helper.succeedWhen(() -> helper.assertTrue(mailbox.pendingCount() == 1 && helper.getBlockState(box).getValue(MailboxBlock.FLAG),
                 "waiting for the notice to be delivered"));
+    }
+
+    @GameTest(template = "lawn", skyAccess = true, timeoutTicks = 600)
+    public static void inspectorWalksUpAndLeavesTheNotice(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer p = player(helper);
+        BlockPos box = new BlockPos(6, 2, 6);
+        helper.setBlock(box, HoaViolation.MAILBOX.get());
+        MailboxBlockEntity mailbox = helper.getBlockEntity(box);
+        mailbox.setOwner(p);
+        CompoundTag notice = new LotSurvey.Result(31, 40, 0, 0, false, true, false).toNotice("Tester", 7);
+        InspectorEntity inspector = InspectorEntity.spawnAt(level, helper.absolutePos(box), helper.absolutePos(box),
+                helper.absolutePos(new BlockPos(1, 2, 2)), notice);
+        helper.assertTrue(inspector != null && inspector.isInvulnerable(), "an inspector should appear");
+        helper.assertFalse(inspector.hurt(level.damageSources().generic(), 50.0f), "the inspector can't be hurt");
+        helper.assertTrue(inspector.getMainHandItem().is(HoaViolation.CLIPBOARD.get()), "she carries her clipboard");
+        // she walks across the lawn, writes it up, leaves the notice and goes
+        helper.succeedWhen(() -> {
+            helper.assertTrue(mailbox.pendingCount() == 1, "waiting for the inspector to deliver");
+            helper.assertTrue(inspector.isRemoved(), "waiting for the inspector to leave");
+        });
     }
 
     // --- data files ---------------------------------------------------------------

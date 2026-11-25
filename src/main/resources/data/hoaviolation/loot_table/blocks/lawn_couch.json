@@ -1,1 +1,1 @@
-{"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"hoaviolation:lawn_couch"}],"conditions":[{"condition":"minecraft:survives_explosion"}]}]}
+{"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"hoaviolation:lawn_couch"}],"conditions":[{"condition":"minecraft:survives_explosion"},{"condition":"minecraft:block_state_property","block":"hoaviolation:lawn_couch","properties":{"part":"left"}}]}]}

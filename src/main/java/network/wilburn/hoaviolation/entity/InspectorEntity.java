@@ -76,22 +76,30 @@ public class InspectorEntity extends PathfinderMob {
                     || !level.getBlockState(spot.above()).getCollisionShape(level, spot.above()).isEmpty()) {
                 continue;
             }
-            InspectorEntity inspector = HoaViolation.INSPECTOR.get().create(level);
-            if (inspector == null) {
-                return false;
+            if (!level.isPositionEntityTicking(spot)) {
+                continue;   // at the edge of the loaded world she would just stand there
             }
-            inspector.moveTo(x + 0.5, y, z + 0.5, random.nextFloat() * 360.0f, 0.0f);
-            inspector.mailbox = mailbox.immutable();
-            inspector.target = walkTo.immutable();
-            inspector.home = spot;
-            inspector.notice = notice.copy();
-            inspector.setInvulnerable(true);
-            inspector.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(HoaViolation.CLIPBOARD.get()));
-            inspector.setDropChance(EquipmentSlot.MAINHAND, 0.0f);
-            level.addFreshEntity(inspector);
-            return true;
+            return spawnAt(level, mailbox, walkTo, spot, notice) != null;
         }
         return false;
+    }
+
+    /** Puts an inspector at an exact spot, on her way to the target. */
+    public static InspectorEntity spawnAt(ServerLevel level, BlockPos mailbox, BlockPos target, BlockPos spot, CompoundTag notice) {
+        InspectorEntity inspector = HoaViolation.INSPECTOR.get().create(level);
+        if (inspector == null) {
+            return null;
+        }
+        inspector.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, level.random.nextFloat() * 360.0f, 0.0f);
+        inspector.mailbox = mailbox.immutable();
+        inspector.target = target.immutable();
+        inspector.home = spot.immutable();
+        inspector.notice = notice.copy();
+        inspector.setInvulnerable(true);
+        inspector.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(HoaViolation.CLIPBOARD.get()));
+        inspector.setDropChance(EquipmentSlot.MAINHAND, 0.0f);
+        level.addFreshEntity(inspector);
+        return inspector;
     }
 
     public boolean hasDelivered() {

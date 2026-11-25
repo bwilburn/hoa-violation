@@ -569,7 +569,8 @@ def self_drop(block_id, item=None, condition=None):
 
 for b in LOOT_SELF:
     self_drop(b)
-self_drop('lawn_couch')   # whichever half is broken drops the couch; the other half just disappears
+# like a bed: only one half carries the drop, and removing either half takes the other with it
+self_drop('lawn_couch', condition={'condition': 'minecraft:block_state_property', 'block': f'{MOD}:lawn_couch', 'properties': {'part': 'left'}})
 dump(DATA / 'loot_table/blocks/violation_notice.json', {'type': 'minecraft:block', 'pools': []})
 
 # ----------------------------------------------------------------------------- recipes
