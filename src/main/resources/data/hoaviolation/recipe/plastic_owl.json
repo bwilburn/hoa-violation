@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["F F","BYB"," B "],"key":{"F":{"item":"minecraft:feather"},"B":{"item":"minecraft:brown_terracotta"},"Y":{"item":"minecraft:yellow_dye"}},"result":{"id":"hoaviolation:plastic_owl","count":1}}

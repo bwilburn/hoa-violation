@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["WWW","WXW","IRI"],"key":{"W":{"item":"minecraft:white_wool"},"X":{"item":"minecraft:snow_block"},"I":{"item":"minecraft:iron_ingot"},"R":{"item":"minecraft:redstone"}},"result":{"id":"hoaviolation:inflatable_snowman","count":1}}

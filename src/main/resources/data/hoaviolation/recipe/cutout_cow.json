@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":[" D ","PPP"," S "],"key":{"D":{"item":"minecraft:black_dye"},"P":{"tag":"minecraft:planks"},"S":{"item":"minecraft:stick"}},"result":{"id":"hoaviolation:cutout_cow","count":1}}

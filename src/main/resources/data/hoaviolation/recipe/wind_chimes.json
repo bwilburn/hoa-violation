@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":[" W ","SSS","CCC"],"key":{"W":{"tag":"minecraft:wooden_slabs"},"S":{"item":"minecraft:string"},"C":{"item":"minecraft:copper_ingot"}},"result":{"id":"hoaviolation:wind_chimes","count":1}}

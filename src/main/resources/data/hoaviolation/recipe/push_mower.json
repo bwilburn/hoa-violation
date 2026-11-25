@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":[" S "," S ","IHI"],"key":{"S":{"item":"minecraft:stick"},"I":{"item":"minecraft:iron_ingot"},"H":{"item":"minecraft:shears"}},"result":{"id":"hoaviolation:push_mower","count":1}}

@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["SSS","RGB"],"key":{"S":{"item":"minecraft:string"},"R":{"item":"minecraft:red_dye"},"G":{"item":"minecraft:glowstone_dust"},"B":{"item":"minecraft:blue_dye"}},"result":{"id":"hoaviolation:string_lights","count":6}}

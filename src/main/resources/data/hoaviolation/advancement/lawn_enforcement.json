@@ -1,0 +1,1 @@
+{"display":{"icon":{"id":"hoaviolation:push_mower"},"title":{"translate":"advancement.hoaviolation.lawn_enforcement"},"description":{"translate":"advancement.hoaviolation.lawn_enforcement.desc"},"frame":"task","show_toast":true,"announce_to_chat":true,"hidden":false},"criteria":{"done":{"trigger":"minecraft:impossible"}},"requirements":[["done"]],"parent":"hoaviolation:root"}
