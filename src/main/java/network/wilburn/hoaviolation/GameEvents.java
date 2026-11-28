@@ -12,6 +12,7 @@ import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.neoforged.neoforge.event.LootTableLoadEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /** Game-bus events. Registered in HoaViolation's constructor. */
 public final class GameEvents {
@@ -26,6 +27,24 @@ public final class GameEvents {
         return level.getPoiManager()
                 .getInRange(holder -> holder.value() == HoaViolation.OWL_POI.get(), pos, range, PoiManager.Occupancy.ANY)
                 .findAny().isPresent();
+    }
+
+    /** A phantom already after someone who is near a plastic owl gives up. Returns true if it did. */
+    public static boolean calmPhantom(Phantom phantom) {
+        if (phantom.getTarget() instanceof Player player && phantom.level() instanceof ServerLevel level
+                && owlNear(level, player.blockPosition())) {
+            phantom.setTarget(null);
+            return true;
+        }
+        return false;
+    }
+
+    /** Once a second each phantom checks whether its target has got near an owl. */
+    @SubscribeEvent
+    public static void onEntityTick(EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof Phantom phantom && phantom.tickCount % 20 == 0) {
+            calmPhantom(phantom);
+        }
     }
 
     /** Phantoms won't pick a target that is standing near a plastic owl. */

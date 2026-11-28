@@ -40,12 +40,15 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import network.wilburn.hoaviolation.block.ChimesBlock;
 import network.wilburn.hoaviolation.block.CouchBlock;
 import network.wilburn.hoaviolation.block.DecorBlock;
 import network.wilburn.hoaviolation.block.DeerBlock;
 import network.wilburn.hoaviolation.block.FlamingoBlock;
+import network.wilburn.hoaviolation.block.GhostBlock;
+import network.wilburn.hoaviolation.block.GooseBlockEntity;
 import network.wilburn.hoaviolation.block.GnomeBlock;
 import network.wilburn.hoaviolation.block.GooseBlock;
 import network.wilburn.hoaviolation.block.InflatableBlock;
@@ -66,6 +69,7 @@ import network.wilburn.hoaviolation.item.FlockItem;
 import network.wilburn.hoaviolation.item.MowerItem;
 import network.wilburn.hoaviolation.item.NoticeItem;
 import network.wilburn.hoaviolation.item.OutfitItem;
+import network.wilburn.hoaviolation.net.HoaNetwork;
 import network.wilburn.hoaviolation.test.HoaTests;
 
 @Mod(HoaViolation.MODID)
@@ -152,7 +156,7 @@ public class HoaViolation {
     public static final DeferredBlock<GnomeBlock> GNOME_NAPPING = block("gnome_napping",
             () -> new GnomeBlock(props(SoundType.STONE), 6, 14));
     public static final DeferredBlock<GnomeBlock> GNOME_LANTERN = block("gnome_lantern",
-            () -> new GnomeBlock(props(SoundType.STONE).lightLevel(state -> 12), 6, 16));
+            () -> new GnomeBlock(props(SoundType.STONE).lightLevel(state -> 14), 6, 16));   // as bright as a torch
     public static final DeferredBlock<ToiletBlock> TOILET_PLANTER = block("toilet_planter",
             () -> new ToiletBlock(props(SoundType.STONE), 6, 14));
     public static final DeferredBlock<TireBlock> TIRE_PLANTER = block("tire_planter",
@@ -173,8 +177,8 @@ public class HoaViolation {
             () -> new InflatableBlock(props(SoundType.WOOL), 6, 16));
     public static final DeferredBlock<InflatableBlock> INFLATABLE_TURKEY = block("inflatable_turkey",
             () -> new InflatableBlock(props(SoundType.WOOL), 6, 16));
-    public static final DeferredBlock<InflatableBlock> INFLATABLE_GHOST = block("inflatable_ghost",
-            () -> new InflatableBlock(props(SoundType.WOOL), 6, 16));
+    public static final DeferredBlock<GhostBlock> INFLATABLE_GHOST = block("inflatable_ghost",
+            () -> new GhostBlock(props(SoundType.WOOL), 6, 16));
     public static final DeferredBlock<DecorBlock> PLASTIC_OWL = decor("plastic_owl", SoundType.BAMBOO);
     public static final DeferredBlock<ZapperBlock> BUG_ZAPPER = block("bug_zapper",
             () -> new ZapperBlock(props(SoundType.METAL).lightLevel(state -> state.getValue(ZapperBlock.LIT) ? 12 : 0), 4, 16));
@@ -217,6 +221,9 @@ public class HoaViolation {
     }
 
     // --- block entities --------------------------------------------------
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GooseBlockEntity>> GOOSE_BE =
+            BLOCK_ENTITIES.register("porch_goose", () -> BlockEntityType.Builder
+                    .of(GooseBlockEntity::new, PORCH_GOOSE.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PlanterBlockEntity>> PLANTER_BE =
             BLOCK_ENTITIES.register("planter", () -> BlockEntityType.Builder
                     .of(PlanterBlockEntity::new, TOILET_PLANTER.get(), TIRE_PLANTER.get()).build(null));
@@ -235,9 +242,11 @@ public class HoaViolation {
             ENTITY_TYPES.register("inspector", () -> EntityType.Builder.<InspectorEntity>of(InspectorEntity::new, MobCategory.MISC)
                     .sized(0.6f, 1.8f).clientTrackingRange(10).build("inspector"));
 
-    // --- point of interest: lets the game find plastic owls cheaply ------
+    // --- points of interest: let the game find owls and mailboxes cheaply --
     public static final DeferredHolder<PoiType, PoiType> OWL_POI = POIS.register("plastic_owl",
             () -> new PoiType(Set.copyOf(PLASTIC_OWL.get().getStateDefinition().getPossibleStates()), 0, 1));
+    public static final DeferredHolder<PoiType, PoiType> MAILBOX_POI = POIS.register("mailbox",
+            () -> new PoiType(Set.copyOf(MAILBOX.get().getStateDefinition().getPossibleStates()), 0, 1));
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = CREATIVE_TABS.register(MODID,
             () -> CreativeModeTab.builder()
@@ -270,6 +279,7 @@ public class HoaViolation {
                         .add(Attributes.FOLLOW_RANGE, 32.0)
                         .build()));
         modBus.addListener(RegisterGameTestsEvent.class, event -> event.register(HoaTests.class));
+        modBus.addListener(RegisterPayloadHandlersEvent.class, HoaNetwork::register);
         NeoForge.EVENT_BUS.register(GameEvents.class);
     }
 }

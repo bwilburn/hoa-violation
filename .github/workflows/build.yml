@@ -44,6 +44,15 @@ jobs:
           if [ "$code" != "124" ]; then echo "client did not survive startup"; exit 1; fi
           echo "client booted with no hoaviolation errors"
 
+      - name: In-game screenshots (showcase)
+        if: always()
+        run: |
+          set +e
+          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runShowcase --no-configuration-cache > showcase.out 2>&1
+          echo "showcase exit code: $?"
+          grep -E "Showcase" run-showcase/logs/latest.log | tail -20
+          ls -la run-showcase/screenshots || echo "no screenshots"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -54,6 +63,10 @@ jobs:
             client.out
             run/logs/
             run/crash-reports/
+            showcase.out
+            run-showcase/screenshots/
+            run-showcase/logs/
+            run-showcase/crash-reports/
 
       - name: Publish the jar to the dist branch
         if: github.ref == 'refs/heads/main'
@@ -79,6 +92,9 @@ jobs:
           done
           if [ -f problems.txt ]; then cp problems.txt /tmp/ci/; fi
           if [ -f run/logs/latest.log ]; then grep -iE "hoaviolation|/ERROR\]|/FATAL\]" run/logs/latest.log | tail -300 > /tmp/ci/client-log-excerpt.txt || true; fi
+          if [ -f showcase.out ]; then tail -c 60000 showcase.out > /tmp/ci/showcase.out; fi
+          if [ -f run-showcase/logs/latest.log ]; then grep -iE "showcase|hoaviolation|/ERROR\]|/FATAL\]|Exception" run-showcase/logs/latest.log | tail -300 > /tmp/ci/showcase-log-excerpt.txt || true; fi
+          if [ -d run-showcase/screenshots ]; then mkdir -p /tmp/ci/screenshots && cp run-showcase/screenshots/*.png /tmp/ci/screenshots/ 2>/dev/null || true; fi
           cd /tmp/ci
           git init -q -b ci
           git config user.name "github-actions"

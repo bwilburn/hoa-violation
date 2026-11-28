@@ -13,7 +13,8 @@ TIRE_BODY = ['fffff0', 'fffff1', 'fffff2']
 TIRE_TREAD = ['e6e6e0', 'e6e6e1', 'e6e6e2']
 TIRE_TINT = {c: i for i, c in enumerate(TIRE_BODY)} | {c: i for i, c in enumerate(TIRE_TREAD)}
 # what those colours look like in the palette texture (white-ish, so the tint shows true)
-TINT_TEXTURE = {'ffffff': 'ffffff', 'dedede': 'd8d8d8',
+GOOSE_TINT = {'fffffa': 0, 'e9e9e4': 0}
+TINT_TEXTURE = {'ffffff': 'ffffff', 'dedede': 'd8d8d8', 'fffffa': 'ffffff', 'e9e9e4': 'cfcfcf',
                 'fffff0': 'ffffff', 'fffff1': 'ffffff', 'fffff2': 'ffffff',
                 'e6e6e0': 'dcdcdc', 'e6e6e1': 'dcdcdc', 'e6e6e2': 'dcdcdc'}
 
@@ -115,6 +116,14 @@ def mailbox(flag_up):
     else:
         m.box(11, 11, 5, 12, 12, 10, 'e02b2b'); m.box(11, 11, 4, 12, 13, 6, 'e02b2b')
     return m
+
+
+def shear(m, sign):
+    """Leans a model sideways: each band of 9 rows moves one more pixel over. Used for the ghost's wobble."""
+    out = M()
+    for (x, y, z), c in m.v.items():
+        out.set(x + sign * (y // 9), y, z, c)
+    return out
 
 
 def couch_half(right):

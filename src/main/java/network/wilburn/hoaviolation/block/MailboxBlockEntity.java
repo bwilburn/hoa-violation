@@ -1,5 +1,7 @@
 package network.wilburn.hoaviolation.block;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
@@ -26,11 +28,19 @@ import network.wilburn.hoaviolation.hoa.LotSurvey;
 
 /** A mailbox claims a lot. Each dawn it has the lot looked over, and it is where the grass-growing happens. */
 public class MailboxBlockEntity extends BlockEntity {
+    /** A prime bigger than any lot has columns, so stepping by it visits every column once per sweep, in a scattered order. */
+    private static final long STRIDE = 7919L;
+
     private UUID owner;
     private String ownerName = "";
     private long lastInspectionDay = -1;
     /** Notices waiting in the box (used when there is no door to nail them to). */
     private final ListTag pending = new ListTag();
+    /** Where the grass sweep has got to, and the part-column of growth carried over to the next second. */
+    private int sweep;
+    private double growthCarry;
+    /** Players who have mowed here while the lawn was overgrown, since the last inspection (for Lawn Enforcement). */
+    private final Set<UUID> mowedWhileOvergrown = new HashSet<>();
 
     public MailboxBlockEntity(BlockPos pos, BlockState state) {
         super(HoaViolation.MAILBOX_BE.get(), pos, state);
@@ -74,14 +84,8 @@ public class MailboxBlockEntity extends BlockEntity {
         if (!(level instanceof ServerLevel server) || !Config.HOA_ENABLED.get()) {
             return;
         }
-        int radius = Config.LOT_RADIUS.get();
         if (Config.GRASS_GROWS.get() && level.getGameTime() % 20L == 0L) {
-            double side = radius * 2 + 1;
-            double expected = side * side * 20.0 / (Config.GRASS_DAYS_PER_STAGE.get() * 24000.0);
-            int spots = (int) expected + (level.random.nextDouble() < expected - Math.floor(expected) ? 1 : 0);
-            for (int i = 0; i < spots; i++) {
-                LotSurvey.growOne(server, pos, radius, level.random);
-            }
+            mailbox.grow(server, Config.LOT_RADIUS.get(), 20);
         }
         long day = level.getDayTime() / 24000L;
         long time = level.getDayTime() % 24000L;
@@ -92,8 +96,55 @@ public class MailboxBlockEntity extends BlockEntity {
         }
     }
 
+    /**
+     * Column number {@code index} of the grass sweep, as an offset from the mailbox. Over (2r+1)^2 steps it visits
+     * every column of the lot exactly once, so the whole lawn grows evenly: all of it shaggy after one sweep
+     * (grassDaysPerStage), all of it overgrown after two.
+     */
+    public static int[] sweepColumn(int index, int radius, long salt) {
+        int side = radius * 2 + 1;
+        int k = (int) Math.floorMod(index * STRIDE + salt, (long) side * side);
+        return new int[] {k % side - radius, k / side - radius};
+    }
+
+    /** Lets this many ticks' worth of grass grow. */
+    public void grow(ServerLevel level, int radius, int ticks) {
+        int side = radius * 2 + 1;
+        int columns = side * side;
+        this.growthCarry += columns * (double) ticks / (Config.GRASS_DAYS_PER_STAGE.get() * 24000.0);
+        int steps = 0;
+        while (this.growthCarry >= 1.0 && steps < columns) {
+            this.growthCarry -= 1.0;
+            int[] column = sweepColumn(this.sweep, radius, this.worldPosition.asLong());
+            this.sweep = (this.sweep + 1) % columns;
+            LotSurvey.growAt(level, this.worldPosition, this.worldPosition.getX() + column[0], this.worldPosition.getZ() + column[1]);
+            steps++;
+        }
+        if (steps > 0) {
+            this.setChanged();
+        }
+    }
+
+    /**
+     * Someone mowed on this lot. Lawn Enforcement goes to whoever mowed it while it was overgrown and got it back
+     * under the limit before the next inspection. Returns true when that happens.
+     */
+    public boolean onMowed(ServerLevel level, ServerPlayer player, int radius) {
+        LotSurvey.Lawn lawn = LotSurvey.lawn(level, this.worldPosition, radius);
+        if (lawn.violation()) {
+            this.mowedWhileOvergrown.add(player.getUUID());
+            return false;
+        }
+        if (this.mowedWhileOvergrown.remove(player.getUUID())) {
+            Adv.award(player, "lawn_enforcement");
+            return true;
+        }
+        return false;
+    }
+
     /** The dawn inspection. Returns the survey so tests can look at it. */
     public LotSurvey.Result inspect(ServerLevel level) {
+        this.mowedWhileOvergrown.clear();   // too late to tidy up for this inspection
         LotSurvey.Result result = LotSurvey.survey(level, this.worldPosition, Config.LOT_RADIUS.get());
         ServerPlayer player = this.onlineOwner();
         if (player != null && result.flamingos() >= 10) {
@@ -179,6 +230,8 @@ public class MailboxBlockEntity extends BlockEntity {
         tag.putString("ownerName", this.ownerName);
         tag.putLong("lastInspectionDay", this.lastInspectionDay);
         tag.put("pending", this.pending.copy());
+        tag.putInt("sweep", this.sweep);
+        tag.putDouble("growthCarry", this.growthCarry);
     }
 
     @Override
@@ -191,5 +244,7 @@ public class MailboxBlockEntity extends BlockEntity {
         for (Tag entry : tag.getList("pending", Tag.TAG_COMPOUND)) {
             this.pending.add(entry.copy());
         }
+        this.sweep = tag.getInt("sweep");
+        this.growthCarry = tag.getDouble("growthCarry");
     }
 }

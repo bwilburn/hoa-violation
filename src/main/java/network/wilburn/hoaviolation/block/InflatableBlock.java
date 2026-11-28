@@ -69,6 +69,11 @@ public class InflatableBlock extends DecorBlock {
             level.playSound(null, pos, wanted ? HoaViolation.INFLATE.get() : HoaViolation.DEFLATE.get(),
                     SoundSource.BLOCKS, 0.8f, 0.95f + random.nextFloat() * 0.1f);
         }
-        level.scheduleTick(pos, this, 60 + random.nextInt(40));
+        level.scheduleTick(pos, this, this.nextTick(level, pos, random));
+    }
+
+    /** How long until the next look at the clock. */
+    protected int nextTick(ServerLevel level, BlockPos pos, RandomSource random) {
+        return 60 + random.nextInt(40);
     }
 }

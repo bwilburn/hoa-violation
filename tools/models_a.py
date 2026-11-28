@@ -141,6 +141,23 @@ def g_pumpkin():
     return m
 
 
+def g_leather():
+    """A leather cap. Its two colours are placeholders that the game tints with the helmet's dye."""
+    m = goose(); C = 'fffffa'; S = 'e9e9e4'
+    m.box(5, 19, 7, 11, 20, 13, C)                      # band, pulled over the top of the head
+    m.box(6, 20, 8, 10, 22, 12, C)                      # crown
+    m.box(7, 22, 9, 9, 23, 11, S)                       # button
+    m.box(5, 17, 9, 6, 19, 11, S); m.box(10, 17, 9, 11, 19, 11, S)   # ear flaps
+    return m
+
+
+def g_banner():
+    """A gold clasp at the throat. The banner cape is drawn by the game from the banner's own patterns."""
+    m = goose()
+    m.set(7, 10, 11, 'c9a227'); m.set(8, 10, 11, 'c9a227')
+    return m
+
+
 # ---------------------------------------------------------------- flamingo
 def flamingo(pose='up', c='f277a6', dark='d9588c'):
     m = M(); LEG = '3b3b40'

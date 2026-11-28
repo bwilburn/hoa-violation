@@ -58,6 +58,14 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
+        // Development only: builds a flat world, sets out every decoration and screenshots it (see showcase/Showcase.java)
+        showcase {
+            client()
+            gameDirectory = project.file('run-showcase')
+            systemProperty 'hoaviolation.showcase', 'true'
+            programArguments.addAll '--width', '1280', '--height', '720'
+        }
+
         server {
             server()
             programArgument '--nogui'
@@ -175,6 +183,11 @@ publishing {
             url "file://${project.projectDir}/repo"
         }
     }
+}
+
+// The showcase is a development tool; it never ships.
+tasks.named('jar', Jar) {
+    exclude 'network/wilburn/hoaviolation/showcase/**'
 }
 
 tasks.withType(JavaCompile).configureEach {

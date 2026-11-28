@@ -29,13 +29,13 @@ public class GnomeBlock extends DecorBlock {
         }
     }
 
-    /** True if this player has the spot roughly in front of them (within about 60 degrees of where they look). */
+    /** True if the spot could be on this player's screen: within about 75 degrees of where they look, enough for wide FOVs. */
     public static boolean isWatching(Player player, BlockPos pos) {
         Vec3 toGnome = Vec3.atCenterOf(pos).subtract(player.getEyePosition());
         if (toGnome.lengthSqr() > 48.0 * 48.0) {
             return false;
         }
-        return toGnome.normalize().dot(player.getViewVector(1.0f)) > 0.5;
+        return toGnome.normalize().dot(player.getViewVector(1.0f)) > 0.25;
     }
 
     /**

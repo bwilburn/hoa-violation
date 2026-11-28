@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -25,10 +26,11 @@ import network.wilburn.hoaviolation.Config;
 import network.wilburn.hoaviolation.HoaViolation;
 import network.wilburn.hoaviolation.hoa.LotSurvey;
 import network.wilburn.hoaviolation.item.NoticeItem;
+import network.wilburn.hoaviolation.net.HoaNetwork;
 
 /**
- * Placing a mailbox joins the HOA: it claims the lot around it. Right-click it to see how the lot is doing
- * and to collect any notices left in it. Break it to leave.
+ * Placing a mailbox joins the HOA: it claims the lot around it. Right-click it to take out a notice (it opens to be read),
+ * or, when it's empty, to see the lot's tackiness meter. Break it to leave; any notices still in it fall out.
  */
 public class MailboxBlock extends DecorBlock implements EntityBlock {
     public static final BooleanProperty FLAG = BooleanProperty.create("flag");
@@ -72,24 +74,39 @@ public class MailboxBlock extends DecorBlock implements EntityBlock {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        if (!(level instanceof ServerLevel server) || !(level.getBlockEntity(pos) instanceof MailboxBlockEntity mailbox)) {
+        if (!(level instanceof ServerLevel server) || !(level.getBlockEntity(pos) instanceof MailboxBlockEntity mailbox)
+                || !(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResult.PASS;
         }
         level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.BLOCKS, 0.6f, 1.4f);
         CompoundTag notice = mailbox.takePending();
         if (notice != null) {
             NoticeItem.give(player, notice);
-            player.displayClientMessage(Component.translatable("message.hoaviolation.mailbox_notice"), false);
+            HoaNetwork.send(serverPlayer, new HoaNetwork.ShowNotice(notice));
+        } else {
+            int radius = Config.LOT_RADIUS.get();
+            LotSurvey.Result result = LotSurvey.survey(server, pos, radius);
+            HoaNetwork.MailboxStatus status = new HoaNetwork.MailboxStatus(mailbox.getOwnerName(), result.tackiness(),
+                    Config.TACKINESS_LIMIT.get(), result.overgrownPercent(), Config.OVERGROWN_PERCENT.get(), radius);
+            if (!HoaNetwork.send(serverPlayer, status)) {
+                player.displayClientMessage(Component.translatable("message.hoaviolation.mailbox_summary", status.owner(),
+                        status.tackiness(), Component.translatable("mailbox.hoaviolation.band." + LotSurvey.band(status.tackiness())),
+                        status.limit(), status.overgrownPercent()), false);
+            }
         }
         if (mailbox.pendingCount() == 0 && state.getValue(FLAG)) {
             level.setBlock(pos, state.setValue(FLAG, false), Block.UPDATE_ALL);
         }
-        LotSurvey.Result result = LotSurvey.survey(server, pos, Config.LOT_RADIUS.get());
-        player.displayClientMessage(Component.translatable("message.hoaviolation.mailbox_owner", mailbox.getOwnerName()), false);
-        player.displayClientMessage(Component.translatable("message.hoaviolation.mailbox_status",
-                result.tackiness(),
-                Component.translatable("message.hoaviolation.band." + LotSurvey.band(result.tackiness())),
-                Config.TACKINESS_LIMIT.get(), result.overgrownPercent()), false);
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof MailboxBlockEntity mailbox) {
+            for (CompoundTag notice = mailbox.takePending(); notice != null; notice = mailbox.takePending()) {
+                Block.popResource(level, pos, NoticeItem.of(notice));
+            }
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

@@ -203,13 +203,14 @@ def simple_block(block_id, name, model_fn, tall=False):
 # ----------------------------------------------------------------------------- the blocks
 # porch goose
 GOOSE = {'none': A.goose, 'rain_slicker': A.g_rain, 'santa_suit': A.g_santa, 'witch': A.g_witch, 'bunny': A.g_bunny,
-         'pilgrim': A.g_pilgrim, 'superhero': A.g_hero, 'graduate': A.g_grad, 'beach_day': A.g_beach, 'pumpkin': A.g_pumpkin}
+         'pilgrim': A.g_pilgrim, 'superhero': A.g_hero, 'graduate': A.g_grad, 'beach_day': A.g_beach, 'pumpkin': A.g_pumpkin,
+         'leather_cap': A.g_leather, 'banner_cape': A.g_banner}
 gm = {k: f() for k, f in GOOSE.items()}
 cols = palette_of(gm.values())
 write_texture('porch_goose', cols)
 variants = {}
 for k, m in gm.items():
-    STATS.append((f'goose_{k}', write_model(f'goose_{k}', m, 'porch_goose', cols)))
+    STATS.append((f'goose_{k}', write_model(f'goose_{k}', m, 'porch_goose', cols, tint=D.GOOSE_TINT)))
     variants.update(r16(f'goose_{k}', f'outfit={k}'))
 blockstate('porch_goose', variants)
 dims('porch_goose', [gm['none']])
@@ -290,8 +291,7 @@ LOOT_SELF.append('string_lights')
 
 # inflatables: up at night, flat by day
 for bid, name, up, flat in (('inflatable_snowman', 'Inflatable Snowman', B.snowman, B.snowman_flat),
-                            ('inflatable_turkey', 'Inflatable Turkey', B.turkey, D.turkey_flat),
-                            ('inflatable_ghost', 'Inflatable Ghost', B.ghost, D.ghost_flat)):
+                            ('inflatable_turkey', 'Inflatable Turkey', B.turkey, D.turkey_flat)):
     ms = {'true': up(), 'false': flat()}
     cols = palette_of(ms.values())
     write_texture(bid, cols)
@@ -305,6 +305,23 @@ for bid, name, up, flat in (('inflatable_snowman', 'Inflatable Snowman', B.snowm
     LANG[f'block.{MOD}.{bid}'] = name
     BLOCK_ITEMS[bid] = (f'{bid}_up', True)
     LOOT_SELF.append(bid)
+
+# the ghost: as the other inflatables, plus a wobble in the rain (leaning one way, then the other)
+gup = B.ghost()
+gm = {'up': gup, 'up_w1': D.shear(gup, 1), 'up_w2': D.shear(gup, -1), 'flat': D.ghost_flat()}
+cols = palette_of(gm.values())
+write_texture('inflatable_ghost', cols)
+variants = {}
+for k, m in gm.items():
+    STATS.append((f'inflatable_ghost_{k}', write_model(f'inflatable_ghost_{k}', m, 'inflatable_ghost', cols)))
+variants.update(r16('inflatable_ghost_flat', 'inflated=false'))
+for w, k in ((0, 'up'), (1, 'up_w1'), (2, 'up_w2')):
+    variants.update(r16(f'inflatable_ghost_{k}', f'inflated=true,wobble={w}'))
+blockstate('inflatable_ghost', variants)
+dims('inflatable_ghost', [gup])
+LANG[f'block.{MOD}.inflatable_ghost'] = 'Inflatable Ghost'
+BLOCK_ITEMS['inflatable_ghost'] = ('inflatable_ghost_up', True)
+LOOT_SELF.append('inflatable_ghost')
 
 # bug zapper: lit at night
 zm = {'true': B.zapper(), 'false': D.zapper_off()}
@@ -652,7 +669,7 @@ adv('root', 'HOA Violation', 'Tacky lawn decorations, and a homeowners associati
 adv('curb_appeal', 'Curb Appeal', 'Place your first lawn decoration', 'flamingo', 'root')
 adv('flock_together', 'Flock Together', 'Have ten flamingos on one lot', 'flamingo_flock', 'curb_appeal')
 adv('best_dressed', 'Best Dressed', 'Put the porch goose in every outfit', 'outfit_santa_suit', 'curb_appeal', 'goal')
-adv('lawn_enforcement', 'Lawn Enforcement', 'Mow down a whole patch of overgrown grass', 'push_mower', 'root')
+adv('lawn_enforcement', 'Lawn Enforcement', 'Mow an overgrown lot before the inspector arrives', 'push_mower', 'root')
 adv('three_strikes', 'Three Strikes', 'Collect three violation notices', 'violation_notice', 'root', 'challenge')
 
 # ----------------------------------------------------------------------------- language
@@ -665,12 +682,17 @@ LANG.update({
     f'message.{MOD}.planter_wrong': 'Only flowers, saplings, mushrooms and cactus fit in a planter',
     f'message.{MOD}.tires_full': 'Three tires is as high as they stack',
     f'message.{MOD}.mailbox_claimed': 'Lot claimed: %s blocks in every direction from this mailbox',
-    f'message.{MOD}.mailbox_owner': '%s\'s lot',
-    f'message.{MOD}.mailbox_status': 'Tackiness %s (%s). Notices start at %s. Lawn: %s%% overgrown.',
-    f'message.{MOD}.mailbox_notice': 'There was a notice in the mailbox',
-    f'message.{MOD}.band.tasteful': 'Tasteful', f'message.{MOD}.band.festive': 'Festive',
-    f'message.{MOD}.band.tacky': 'Tacky', f'message.{MOD}.band.glorious': 'Glorious',
-    f'message.{MOD}.notice_taken': 'You took the notice. Use it to read it.',
+    f'message.{MOD}.mailbox_summary': '%s\'s lot: tackiness %s (%s), notices start at %s. Lawn %s%% overgrown.',
+    f'mailbox.{MOD}.title': 'Lot of %s',
+    f'mailbox.{MOD}.association': 'Homeowners Association',
+    f'mailbox.{MOD}.tackiness': 'Tackiness',
+    f'mailbox.{MOD}.this_lot': 'This lot: %s',
+    f'mailbox.{MOD}.starts_at': 'Notices start at %s.',
+    f'mailbox.{MOD}.lawn': 'Lawn',
+    f'mailbox.{MOD}.lawn_status': '%s%% overgrown. Notices over %s%%.',
+    f'mailbox.{MOD}.radius': 'The lot reaches %s blocks in every direction.',
+    f'mailbox.{MOD}.band.tasteful': 'Tasteful', f'mailbox.{MOD}.band.festive': 'Festive',
+    f'mailbox.{MOD}.band.tacky': 'Tacky', f'mailbox.{MOD}.band.glorious': 'Glorious',
     f'notice.{MOD}.title': 'NOTICE OF VIOLATION',
     f'notice.{MOD}.association': 'Homeowners Association',
     f'notice.{MOD}.lot_of': 'Lot of: %s',

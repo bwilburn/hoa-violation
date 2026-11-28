@@ -8,9 +8,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -24,6 +27,7 @@ import network.wilburn.hoaviolation.Adv;
 import network.wilburn.hoaviolation.HoaViolation;
 import network.wilburn.hoaviolation.block.DecorBlock;
 import network.wilburn.hoaviolation.block.FlamingoBlock;
+import network.wilburn.hoaviolation.hoa.Lots;
 
 /** Three flamingos in one item: one where you click and two on neighbouring blocks, each facing its own way. */
 public class FlockItem extends Item {
@@ -37,7 +41,10 @@ public class FlockItem extends Item {
         BlockPlaceContext place = new BlockPlaceContext(context);
         BlockPos first = place.getClickedPos();
         BlockState flamingo = HoaViolation.FLAMINGO.get().defaultBlockState();
-        if (!place.canPlace() || !flamingo.canSurvive(level, first)) {
+        Player player = context.getPlayer();
+        ItemStack stack = context.getItemInHand();
+        if (!place.canPlace() || !flamingo.canSurvive(level, first)
+                || (player != null && !player.mayUseItemAt(first, context.getClickedFace(), stack))) {
             return InteractionResult.FAIL;
         }
         if (level.isClientSide) {
@@ -50,7 +57,8 @@ public class FlockItem extends Item {
         for (Direction dir : around) {
             BlockPos pos = first.relative(dir);
             if (spots.size() < 3 && level.getBlockState(pos).canBeReplaced() && level.getFluidState(pos).isEmpty()
-                    && flamingo.canSurvive(level, pos)) {
+                    && flamingo.canSurvive(level, pos) && level.getWorldBorder().isWithinBounds(pos)
+                    && (player == null || player.mayUseItemAt(pos, Direction.UP, stack))) {
                 spots.add(pos);
             }
         }
@@ -62,13 +70,16 @@ public class FlockItem extends Item {
         }
         // any that didn't fit come back as single flamingos
         int left = 3 - spots.size();
-        if (left > 0 && context.getPlayer() != null) {
-            context.getPlayer().getInventory().placeItemBackInInventory(new ItemStack(HoaViolation.FLAMINGO.get(), left));
+        if (left > 0 && player != null) {
+            player.getInventory().placeItemBackInInventory(new ItemStack(HoaViolation.FLAMINGO.get(), left));
         }
         level.playSound(null, first, SoundEvents.BAMBOO_PLACE, SoundSource.BLOCKS, 1.0f, 1.0f);
-        if (context.getPlayer() != null) {
-            context.getItemInHand().consume(1, context.getPlayer());
-            Adv.award(context.getPlayer(), "curb_appeal");
+        if (player != null) {
+            stack.consume(1, player);
+            Adv.award(player, "curb_appeal");
+        }
+        if (level instanceof ServerLevel server && player instanceof ServerPlayer serverPlayer) {
+            Lots.checkFlock(server, first, serverPlayer);
         }
         return InteractionResult.CONSUME;
     }

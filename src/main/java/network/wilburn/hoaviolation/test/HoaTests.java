@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -15,11 +16,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.monster.Silverfish;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import net.minecraft.world.level.block.entity.BannerPatterns;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -39,6 +44,8 @@ import network.wilburn.hoaviolation.HoaViolation;
 import network.wilburn.hoaviolation.block.CouchBlock;
 import network.wilburn.hoaviolation.block.DecorBlock;
 import network.wilburn.hoaviolation.block.FlamingoBlock;
+import network.wilburn.hoaviolation.block.GhostBlock;
+import network.wilburn.hoaviolation.block.GooseBlockEntity;
 import network.wilburn.hoaviolation.block.GnomeBlock;
 import network.wilburn.hoaviolation.block.GooseBlock;
 import network.wilburn.hoaviolation.block.InflatableBlock;
@@ -52,6 +59,7 @@ import network.wilburn.hoaviolation.block.ZapperBlock;
 import network.wilburn.hoaviolation.entity.InspectorEntity;
 import network.wilburn.hoaviolation.entity.SeatEntity;
 import network.wilburn.hoaviolation.hoa.LotSurvey;
+import network.wilburn.hoaviolation.hoa.Lots;
 import network.wilburn.hoaviolation.item.MowerItem;
 import network.wilburn.hoaviolation.item.NoticeItem;
 
@@ -87,6 +95,21 @@ public class HoaTests {
         if (result == net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION) {
             helper.getBlockState(rel).useWithoutItem(helper.getLevel(), p, hit(helper, rel));
         }
+    }
+
+    private static ItemEntity firstDropped(GameTestHelper helper, Item item) {
+        AABB box = new AABB(helper.absolutePos(MID)).inflate(5.0);
+        for (ItemEntity e : helper.getLevel().getEntitiesOfClass(ItemEntity.class, box)) {
+            if (e.getItem().is(item)) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasAdvancement(ServerPlayer p, String name) {
+        var holder = p.getServer().getAdvancements().get(HoaViolation.id(name));
+        return holder != null && p.getAdvancements().getOrStartProgress(holder).isDone();
     }
 
     private static int countDropped(GameTestHelper helper, Item item) {
@@ -217,6 +240,9 @@ public class HoaTests {
         helper.assertTrue(SeatEntity.sit(helper.getLevel(), helper.absolutePos(MID), p, 7.0 / 16.0), "you can sit on it");
         helper.assertTrue(p.isPassenger(), "the player is sitting");
         helper.assertFalse(SeatEntity.sit(helper.getLevel(), helper.absolutePos(MID), p, 7.0 / 16.0), "a taken seat is taken");
+        Vec3 up = p.getVehicle().getDismountLocationForPassenger(p);
+        helper.assertTrue(Math.abs(up.y - (helper.absolutePos(MID).getY() + 0.5)) < 1.0e-6,
+                "getting up puts you on top of the seat (y+0.5), not inside it: " + up.y);
         p.stopRiding();
 
         helper.getLevel().destroyBlock(helper.absolutePos(east), true);
@@ -397,6 +423,21 @@ public class HoaTests {
         CompoundTag read = NoticeItem.dataOf(taken);
         helper.assertTrue(read.getInt("tackiness") == 23 && read.getBoolean("minecart") && "Tester".equals(read.getString("owner")),
                 "the notice keeps what it said: " + read);
+
+        // nail another one up, then take the door away: the notice falls off rather than floating
+        mailbox.deliver(level, notice);
+        helper.assertTrue(helper.getBlockState(nailed).is(HoaViolation.NOTICE_BLOCK.get()), "a second notice is nailed up");
+        helper.setBlock(door.above(), Blocks.AIR);
+        helper.setBlock(door, Blocks.AIR);
+        helper.assertTrue(helper.getBlockState(nailed).isAir(), "with the door gone the notice comes down");
+        helper.assertTrue(countDropped(helper, HoaViolation.VIOLATION_NOTICE.get()) == 1, "and lands on the ground as an item");
+
+        // two notices waiting in the box when the mailbox is broken: they fall out too
+        mailbox.deliver(level, notice);
+        mailbox.deliver(level, notice);
+        helper.assertTrue(mailbox.pendingCount() == 2, "two notices waiting");
+        level.destroyBlock(helper.absolutePos(box), true);
+        helper.assertTrue(countDropped(helper, HoaViolation.VIOLATION_NOTICE.get()) == 3, "both waiting notices fall out of the mailbox");
         helper.succeed();
     }
 
@@ -439,6 +480,145 @@ public class HoaTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(mailbox.pendingCount() == 1, "waiting for the inspector to deliver");
             helper.assertTrue(inspector.isRemoved(), "waiting for the inspector to leave");
+        });
+    }
+
+    // --- added in the review ---------------------------------------------------------
+
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void gooseWearsLeatherCapsAndBanners(GameTestHelper helper) {
+        ServerPlayer p = player(helper);
+        helper.setBlock(MID, HoaViolation.PORCH_GOOSE.get());
+
+        ItemStack cap = new ItemStack(Items.LEATHER_HELMET);
+        cap.set(DataComponents.DYED_COLOR, new DyedItemColor(0x3366CC, true));
+        use(helper, MID, p, cap);
+        helper.assertTrue(helper.getBlockState(MID).getValue(GooseBlock.OUTFIT) == GooseBlock.Outfit.LEATHER_CAP, "a leather helmet is a cap");
+        GooseBlockEntity goose = helper.getBlockEntity(MID);
+        helper.assertTrue((goose.capColor() & 0xFFFFFF) == 0x3366CC, "the cap is drawn in its dye colour");
+
+        ItemStack banner = new ItemStack(Items.RED_BANNER);
+        var patterns = helper.getLevel().registryAccess().registryOrThrow(Registries.BANNER_PATTERN);
+        banner.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers.Builder()
+                .add(patterns.getHolderOrThrow(BannerPatterns.STRIPE_CENTER), DyeColor.WHITE).build());
+        use(helper, MID, p, banner);
+        helper.assertTrue(helper.getBlockState(MID).getValue(GooseBlock.OUTFIT) == GooseBlock.Outfit.BANNER_CAPE, "a banner is a cape");
+        ItemEntity oldCap = firstDropped(helper, Items.LEATHER_HELMET);
+        helper.assertTrue(oldCap != null && DyedItemColor.getOrDefault(oldCap.getItem(), 0) == 0x3366CC,
+                "the cap comes back off still dyed");
+
+        // the same crafted outfit twice: the second is refused, not eaten
+        use(helper, MID, p, new ItemStack(HoaViolation.OUTFIT_SANTA_SUIT.get(), 2));
+        use(helper, MID, p, p.getMainHandItem());
+        helper.assertTrue(p.getMainHandItem().getCount() == 1, "dressing in what it already wears does nothing");
+
+        ItemEntity cape = firstDropped(helper, Items.RED_BANNER);
+        helper.assertTrue(cape != null && cape.getItem().getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY)
+                .layers().size() == 1, "the banner comes back with its pattern");
+        helper.succeed();
+    }
+
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void ghostWobblesOnlyInTheRain(GameTestHelper helper) {
+        var random = net.minecraft.util.RandomSource.create(7L);
+        helper.assertTrue(GhostBlock.nextWobble(0, false, random) == 0, "no rain, no wobble");
+        helper.assertTrue(GhostBlock.nextWobble(2, false, random) == 0, "rain stops: it stands up straight");
+        int lean = GhostBlock.nextWobble(0, true, random);
+        helper.assertTrue(lean == 1 || lean == 2, "in the rain an upright ghost leans");
+        helper.assertTrue(GhostBlock.nextWobble(lean, true, random) == 0, "then rights itself before leaning again");
+        helper.assertTrue(helper.getLevel().getBlockState(helper.absolutePos(MID)).isAir()
+                && HoaViolation.INFLATABLE_GHOST.get().defaultBlockState().hasProperty(GhostBlock.WOBBLE), "the ghost block has a wobble");
+        helper.succeed();
+    }
+
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void owlCalmsAPhantomAlreadyDiving(GameTestHelper helper) {
+        ServerPlayer p = player(helper);
+        Phantom phantom = helper.spawnWithNoFreeWill(EntityType.PHANTOM, new Vec3(4.5, 6.0, 4.5));
+        phantom.setTarget(p);
+        helper.assertTrue(phantom.getTarget() == p, "with no owl about, the phantom goes for the player");
+        helper.setBlock(MID, HoaViolation.PLASTIC_OWL.get());
+        helper.assertTrue(GameEvents.calmPhantom(phantom), "once an owl is near, the phantom gives up");
+        helper.assertTrue(phantom.getTarget() == null, "and has no target");
+        phantom.setTarget(p);
+        helper.assertTrue(phantom.getTarget() == null, "nor can it pick the player again while the owl is there");
+        phantom.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void grassSweepVisitsEveryColumnOnce(GameTestHelper helper) {
+        for (int radius : new int[] {3, 16, 32}) {
+            int side = radius * 2 + 1;
+            boolean[] seen = new boolean[side * side];
+            for (int i = 0; i < side * side; i++) {
+                int[] c = MailboxBlockEntity.sweepColumn(i, radius, -987654321L);
+                helper.assertTrue(Math.abs(c[0]) <= radius && Math.abs(c[1]) <= radius, "column out of the lot");
+                int k = (c[1] + radius) * side + (c[0] + radius);
+                helper.assertFalse(seen[k], "radius " + radius + ": column visited twice in one sweep");
+                seen[k] = true;
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void mowingAnOvergrownLotEarnsLawnEnforcement(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer p = player(helper);
+        BlockPos box = MID;
+        helper.setBlock(box, HoaViolation.MAILBOX.get());
+        MailboxBlockEntity mailbox = helper.getBlockEntity(box);
+        mailbox.setOwner(p);
+        // a 7x7 lot (radius 3): 48 columns of lawn around the mailbox; 20 of them tall grass is over a quarter
+        java.util.List<BlockPos> tall = new java.util.ArrayList<>();
+        for (int z = 1; z <= 3 && tall.size() < 20; z++) {
+            for (int x = 1; x <= 7 && tall.size() < 20; x++) {
+                BlockPos at = new BlockPos(x, 2, z);
+                DoublePlantBlock.placeAt(level, Blocks.TALL_GRASS.defaultBlockState(), helper.absolutePos(at), Block.UPDATE_ALL);
+                tall.add(at);
+            }
+        }
+        helper.assertTrue(LotSurvey.lawn(level, helper.absolutePos(box), 3).violation(), "the lot starts overgrown");
+        helper.assertFalse(mailbox.onMowed(level, p, 3), "mowing an overgrown lot earns nothing until it's tidy");
+        for (BlockPos at : tall) {
+            level.destroyBlock(helper.absolutePos(at), false);
+        }
+        helper.assertTrue(mailbox.onMowed(level, p, 3), "getting it back under the limit earns Lawn Enforcement");
+        helper.assertTrue(hasAdvancement(p, "lawn_enforcement"), "the advancement is granted");
+        helper.succeed();
+    }
+
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void tenFlamingosOnALotIsAFlock(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer p = player(helper);
+        helper.setBlock(MID, HoaViolation.MAILBOX.get());
+        int placed = 0;
+        for (int z = 1; z <= 7 && placed < 10; z += 2) {
+            for (int x = 1; x <= 7 && placed < 10; x += 2) {
+                BlockPos at = new BlockPos(x, 2, z);
+                if (!at.equals(MID)) {
+                    helper.setBlock(at, HoaViolation.FLAMINGO.get());
+                    placed++;
+                }
+            }
+        }
+        helper.assertTrue(Lots.covering(level, helper.absolutePos(new BlockPos(1, 2, 1))).size() >= 1, "the mailbox's lot is found");
+        helper.assertTrue(Lots.checkFlock(level, helper.absolutePos(new BlockPos(1, 2, 1)), p), "ten flamingos on the lot");
+        helper.assertTrue(hasAdvancement(p, "flock_together"), "Flock Together is granted to whoever set the tenth down");
+        helper.succeed();
+    }
+
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void seatGoesAwayWithItsChair(GameTestHelper helper) {
+        ServerPlayer p = player(helper);
+        helper.setBlock(MID, HoaViolation.RECLINER.get());
+        helper.assertTrue(SeatEntity.sit(helper.getLevel(), helper.absolutePos(MID), p, 7.0 / 16.0), "sit in the recliner");
+        helper.setBlock(MID, Blocks.AIR);
+        helper.runAfterDelay(3, () -> {
+            helper.assertFalse(p.isPassenger(), "with the recliner gone you are standing again");
+            helper.succeed();
         });
     }
 

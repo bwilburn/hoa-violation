@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
@@ -36,9 +35,8 @@ public final class LotSurvey {
             return this.lawn == 0 ? 0 : this.overgrown * 100 / this.lawn;
         }
 
-        /** A few stray tufts on a tiny lawn don't count. */
         public boolean lawnViolation() {
-            return this.lawn >= 8 && this.overgrownPercent() > Config.OVERGROWN_PERCENT.get();
+            return new Lawn(this.lawn, this.overgrown).violation();
         }
 
         public boolean tackyViolation() {
@@ -63,6 +61,18 @@ public final class LotSurvey {
             tag.putBoolean("plumbing", this.plumbing);
             tag.putBoolean("holiday", this.holiday);
             return tag;
+        }
+    }
+
+    /** Just the lawn: how many columns of turf are open to the sky, and how many of those have tall grass. */
+    public record Lawn(int lawn, int overgrown) {
+        public int overgrownPercent() {
+            return this.lawn == 0 ? 0 : this.overgrown * 100 / this.lawn;
+        }
+
+        /** A few stray tufts on a tiny lawn don't count. */
+        public boolean violation() {
+            return this.lawn >= 8 && this.overgrownPercent() > Config.OVERGROWN_PERCENT.get();
         }
     }
 
@@ -138,8 +148,6 @@ public final class LotSurvey {
     public static Result survey(ServerLevel level, BlockPos center, int radius) {
         int tackiness = 0;
         int lights = 0;
-        int lawn = 0;
-        int overgrown = 0;
         int flamingos = 0;
         boolean minecart = false;
         boolean plumbing = false;
@@ -167,7 +175,23 @@ public final class LotSurvey {
                     plumbing |= state.is(HoaViolation.TOILET_PLANTER.get());
                     holiday |= outOfSeason(state, today);
                 }
-                // the lawn: turf open to the sky, and whether tall grass stands on it
+            }
+        }
+        tackiness += Math.min(5, (lights + 3) / 4);    // a whole fence of lights is worth at most 5
+        Lawn grass = lawn(level, center, radius);
+        return new Result(tackiness, grass.lawn(), grass.overgrown(), flamingos, minecart, plumbing, holiday);
+    }
+
+    /** Counts the lawn alone: one height lookup per column, so cheap enough to run while someone mows. */
+    public static Lawn lawn(ServerLevel level, BlockPos center, int radius) {
+        int lawn = 0;
+        int overgrown = 0;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = center.getX() - radius; x <= center.getX() + radius; x++) {
+            for (int z = center.getZ() - radius; z <= center.getZ() + radius; z++) {
+                if (!level.isLoaded(pos.set(x, center.getY(), z))) {
+                    continue;
+                }
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 if (top < center.getY() - DOWN || top > center.getY() + UP) {
                     continue;
@@ -180,20 +204,10 @@ public final class LotSurvey {
                 }
             }
         }
-        tackiness += Math.min(5, (lights + 3) / 4);    // a whole fence of lights is worth at most 5
-        return new Result(tackiness, lawn, overgrown, flamingos, minecart, plumbing, holiday);
+        return new Lawn(lawn, overgrown);
     }
 
-    /**
-     * Grows one random spot of the lot by one stage: bare turf sprouts short grass, short grass becomes tall grass.
-     * Returns true if something grew.
-     */
-    public static boolean growOne(ServerLevel level, BlockPos center, int radius, RandomSource random) {
-        int x = center.getX() + random.nextInt(radius * 2 + 1) - radius;
-        int z = center.getZ() + random.nextInt(radius * 2 + 1) - radius;
-        return growAt(level, center, x, z);
-    }
-
+    /** Grows one column of the lot by one stage: bare turf sprouts short grass, short grass becomes tall grass. */
     public static boolean growAt(ServerLevel level, BlockPos center, int x, int z) {
         BlockPos probe = new BlockPos(x, center.getY(), z);
         if (!level.isLoaded(probe)) {
@@ -220,7 +234,11 @@ public final class LotSurvey {
     }
 
     public static String band(int tackiness) {
-        int limit = Config.tackinessLimit();
+        return band(tackiness, Config.tackinessLimit());
+    }
+
+    /** Tasteful below half the limit, festive up to it, tacky up to one and a half times it, glorious beyond. */
+    public static String band(int tackiness, int limit) {
         if (tackiness >= limit * 3 / 2) {
             return "glorious";
         }
