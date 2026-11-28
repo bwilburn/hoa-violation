@@ -504,7 +504,7 @@ public class HoaTests {
         use(helper, MID, p, banner);
         helper.assertTrue(helper.getBlockState(MID).getValue(GooseBlock.OUTFIT) == GooseBlock.Outfit.BANNER_CAPE, "a banner is a cape");
         ItemEntity oldCap = firstDropped(helper, Items.LEATHER_HELMET);
-        helper.assertTrue(oldCap != null && DyedItemColor.getOrDefault(oldCap.getItem(), 0) == 0x3366CC,
+        helper.assertTrue(oldCap != null && (DyedItemColor.getOrDefault(oldCap.getItem(), 0) & 0xFFFFFF) == 0x3366CC,
                 "the cap comes back off still dyed");
 
         // the same crafted outfit twice: the second is refused, not eaten

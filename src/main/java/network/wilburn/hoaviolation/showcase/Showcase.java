@@ -118,6 +118,7 @@ public class Showcase {
         add("03-flamingos-gnomes", Scene.BIRDS + 5.0, g + 1.6, 7.5, 180f, 20f, 100, null);
         add("04-planters-junk", Scene.JUNK + 7.5, g + 2.0, 8.5, 180f, 22f, 100, null);
         add("05-effects-day", Scene.EFFECTS + 5.0, g + 1.8, 8.0, 180f, 20f, 100, () -> Scene.inflate(level, g, true));
+        add("05b-ghost-lean", Scene.EFFECTS + 5.5, g + 0.3, 4.2, 180f, 8f, 30, () -> Scene.leanGhost(level, g));
         add("06-inflatables-deflated", Scene.EFFECTS + 4.0, g + 1.0, 5.5, 180f, 22f, 60, () -> Scene.inflate(level, g, false));
         add("07-effects-night", Scene.EFFECTS + 5.0, g + 1.8, 8.0, 180f, 20f, 140, () -> Scene.night(level, g));
         add("08-hoa-lot", Scene.HOA + 2.5, g + 2.0, 9.5, 180f, 18f, 100, () -> Scene.inspector(level, g));

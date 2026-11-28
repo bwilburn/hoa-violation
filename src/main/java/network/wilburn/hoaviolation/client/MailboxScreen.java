@@ -19,7 +19,7 @@ public class MailboxScreen extends Screen {
     private static final int[] BAND_COLOURS = {0xFFCFE3B8, 0xFFF6D54A, 0xFFF5A3C0, 0xFFB3261E};
     private static final String[] BANDS = {"tasteful", "festive", "tacky", "glorious"};
     private static final int W = 248;
-    private static final int H = 168;
+    private static final int H = 150;
 
     private final HoaNetwork.MailboxStatus status;
 
@@ -76,7 +76,10 @@ public class MailboxScreen extends Screen {
         // this lot's mark: the four bands are equal widths, each half the limit wide
         int span = Math.max(2, this.status.limit()) * 2;
         int markX = mx + Math.min(mw - 2, Math.round((float) Math.min(tackiness, span) / span * mw));
-        g.fill(markX - 1, cy - 9, markX + 2, cy + 29, INK);
+        // a pointer above the bar and a tick below it, so the band names stay readable
+        g.fill(markX - 1, cy - 9, markX + 2, cy - 1, INK);
+        g.fill(markX - 3, cy - 3, markX + 4, cy - 1, INK);
+        g.fill(markX - 1, cy + 27, markX + 2, cy + 31, INK);
         Component mark = Component.translatable("mailbox.hoaviolation.this_lot", tackiness);
         int labelX = Math.min(markX + 4, mx + mw - this.font.width(mark));
         g.drawString(this.font, mark, labelX, cy - 10, INK, false);

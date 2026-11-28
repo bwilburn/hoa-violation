@@ -217,6 +217,15 @@ final class Scene {
         }
     }
 
+    /** Puts a fresh ghost down already leaning, and shoots it before its own clock stands it up again. */
+    static void leanGhost(ServerLevel level, int g) {
+        Config.INFLATABLES_DEFLATE.set(false);
+        BlockPos pos = new BlockPos(EFFECTS + 6, g, 0);
+        level.removeBlock(pos, false);
+        level.setBlock(pos, decor(HoaViolation.INFLATABLE_GHOST.get(), 0).setValue(InflatableBlock.INFLATED, true)
+                .setValue(GhostBlock.WOBBLE, 1), Block.UPDATE_ALL);
+    }
+
     static void night(ServerLevel level, int g) {
         level.setDayTime(18000L);
         inflate(level, g, true);

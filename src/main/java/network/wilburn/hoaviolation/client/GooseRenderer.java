@@ -52,8 +52,8 @@ public class GooseRenderer implements BlockEntityRenderer<GooseBlockEntity> {
         pose.mulPose(Axis.YP.rotationDegrees(-state.getValue(DecorBlock.ROTATION) * 22.5f));
         // the clasp at the base of the neck (model x 8, y 11, just in front of z 8.5)
         pose.translate(0.0, 11.0 / 16.0, 0.5 / 16.0);
-        // lay the flag back over the goose and a little down, like a cape in the wind
-        pose.mulPose(Axis.XP.rotationDegrees(-105.0f + flap));
+        // stream the flag back and a little up, clear of the body and the tail, like a cape in the wind
+        pose.mulPose(Axis.XP.rotationDegrees(-72.0f + flap));
         pose.scale(0.3f, 0.3f, 0.3f);
         this.flag.x = 0.0f;
         this.flag.y = 0.0f;
