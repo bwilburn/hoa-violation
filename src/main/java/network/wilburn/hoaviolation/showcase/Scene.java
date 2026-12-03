@@ -46,6 +46,7 @@ final class Scene {
     static final int JUNK = 70;
     static final int EFFECTS = 100;
     static final int HOA = 130;
+    static final int MOW = 160;
 
     private static BlockState decor(Block block, int rotation) {
         return block.defaultBlockState().setValue(DecorBlock.ROTATION, rotation);
@@ -167,6 +168,40 @@ final class Scene {
                 if (x >= HOA + 4) {
                     DoublePlantBlock.placeAt(level, Blocks.TALL_GRASS.defaultBlockState(), at, Block.UPDATE_ALL);
                 } else if (x >= HOA + 1) {
+                    level.setBlock(at, Blocks.SHORT_GRASS.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+        }
+        mowingLawn(level, g);
+    }
+
+    /**
+     * A lawn for the mower shots. The neighbour pushes east along z 0 with short grass ahead and a mown lawn on the
+     * camera's side (z 2 and up); the camera player pushes east along z -4.5 into tall grass.
+     */
+    static void mowingLawn(ServerLevel level, int g) {
+        for (int x = MOW - 3; x <= MOW + 14; x++) {
+            for (int z = -9; z <= 1; z++) {
+                BlockPos at = new BlockPos(x, g, z);
+                boolean tall;
+                if (z >= -1) {
+                    if (x < MOW + 6) {
+                        continue;                      // mown behind the neighbour
+                    }
+                    tall = false;
+                } else if (z == -2) {
+                    tall = false;
+                } else if (z >= -6) {
+                    if (x < MOW + 4) {
+                        continue;                      // mown behind the camera player
+                    }
+                    tall = (x * 7 + z * 13) % 4 != 0;
+                } else {
+                    tall = true;
+                }
+                if (tall) {
+                    DoublePlantBlock.placeAt(level, Blocks.TALL_GRASS.defaultBlockState(), at, Block.UPDATE_ALL);
+                } else {
                     level.setBlock(at, Blocks.SHORT_GRASS.defaultBlockState(), Block.UPDATE_ALL);
                 }
             }

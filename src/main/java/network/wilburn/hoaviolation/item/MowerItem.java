@@ -4,11 +4,14 @@ import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
@@ -26,7 +29,7 @@ import network.wilburn.hoaviolation.block.MailboxBlockEntity;
 import network.wilburn.hoaviolation.hoa.Lots;
 
 /**
- * A push reel mower. Hold it and walk: it cuts the grass in the 3x3 around your feet. Nothing drops.
+ * A push reel mower. Hold it and walk: it cuts the grass in the 3x3 around the reel, a block ahead of you. Nothing drops.
  * Mowing an overgrown lot back under the limit before the inspector comes earns Lawn Enforcement.
  */
 public class MowerItem extends Item {
@@ -53,6 +56,19 @@ public class MowerItem extends Item {
         return new int[] {cut, tall};
     }
 
+    /** How far ahead of the player's feet the mower cuts: where the reel is drawn (blocks). */
+    public static final double REEL_AHEAD = 1.15;
+
+    /** Grass clippings thrown up and back off the reel, toward the player. */
+    private static void clippings(ServerLevel level, double x, double y, double z, double backX, double backZ) {
+        BlockParticleOption grass = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SHORT_GRASS.defaultBlockState());
+        for (int i = 0; i < 8; i++) {
+            double side = (level.random.nextDouble() - 0.5) * 0.8;
+            // count 0 sends one particle moving along (dx, dy, dz)
+            level.sendParticles(grass, x + backZ * side, y + 0.2, z - backX * side, 0, backX, 0.8, backZ, 1.0);
+        }
+    }
+
     private static final String CHECK_PENDING = "hoaviolation.mowCheckPending";
     private static final String LAST_CHECK = "hoaviolation.mowLastCheck";
 
@@ -63,10 +79,17 @@ public class MowerItem extends Item {
         }
         CompoundTag data = player.getPersistentData();
         if (player.tickCount % 4 == 0) {
-            int[] result = mow(server, player.blockPosition());
+            // the reel is a little over a block ahead of the player's feet
+            float yaw = player.getYRot() * Mth.DEG_TO_RAD;
+            double aheadX = -Mth.sin(yaw);
+            double aheadZ = Mth.cos(yaw);
+            double reelX = player.getX() + aheadX * REEL_AHEAD;
+            double reelZ = player.getZ() + aheadZ * REEL_AHEAD;
+            int[] result = mow(server, BlockPos.containing(reelX, player.getY(), reelZ));
             if (result[0] > 0) {
-                level.playSound(null, player.getX(), player.getY(), player.getZ(), HoaViolation.MOWER.get(), SoundSource.PLAYERS,
+                level.playSound(null, reelX, player.getY(), reelZ, HoaViolation.MOWER.get(), SoundSource.PLAYERS,
                         0.7f, 0.95f + level.random.nextFloat() * 0.1f);
+                clippings(server, reelX, player.getY(), reelZ, -aheadX, -aheadZ);
                 stack.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
                 data.putBoolean(CHECK_PENDING, true);
             }

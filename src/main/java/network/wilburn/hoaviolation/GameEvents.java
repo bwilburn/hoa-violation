@@ -13,6 +13,9 @@ import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.neoforged.neoforge.event.LootTableLoadEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+import network.wilburn.hoaviolation.hoa.HoaCommand;
 
 /** Game-bus events. Registered in HoaViolation's constructor. */
 public final class GameEvents {
@@ -40,6 +43,11 @@ public final class GameEvents {
     }
 
     /** Once a second each phantom checks whether its target has got near an owl. */
+    @SubscribeEvent
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        HoaCommand.register(event.getDispatcher());
+    }
+
     @SubscribeEvent
     public static void onEntityTick(EntityTickEvent.Post event) {
         if (event.getEntity() instanceof Phantom phantom && phantom.tickCount % 20 == 0) {

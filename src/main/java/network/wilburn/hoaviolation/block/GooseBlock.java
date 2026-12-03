@@ -31,6 +31,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import network.wilburn.hoaviolation.Adv;
 import network.wilburn.hoaviolation.HoaViolation;
 import network.wilburn.hoaviolation.item.OutfitItem;
+import network.wilburn.hoaviolation.item.WardrobeItem;
 
 /**
  * The porch goose. Right-click with an outfit to dress it (the old outfit pops off),
@@ -163,7 +164,9 @@ public class GooseBlock extends DecorBlock implements EntityBlock {
         stack.consume(1, player);
         level.playSound(null, pos, SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.BLOCKS, 1.0f, 1.2f);
         if (wardrobe) {
-            player.displayClientMessage(Component.translatable("message.hoaviolation.goose_seasonal"), true);
+            LocalDate today = LocalDate.now();
+            player.displayClientMessage(Component.translatable("message.hoaviolation.goose_seasonal",
+                    WardrobeItem.monthName(today), WardrobeItem.outfitName(seasonalOutfit(today))), true);
         } else if (wanted.isCrafted()) {
             // Best Dressed: remember which outfits this player has put on a goose
             CompoundTag data = Adv.persisted(player);

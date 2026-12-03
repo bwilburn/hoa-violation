@@ -26,8 +26,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import network.wilburn.hoaviolation.Adv;
 
 /**
- * A lawn decoration: sits on the block below it and turns in 16 directions like a standing sign,
- * facing whoever placed it. Most decorations are exactly this; the ones that do something extend it.
+ * A lawn decoration: sits on the block below it and faces whoever placed it, squared up with the block grid,
+ * or turned to any of 16 angles like a standing sign when placed while sneaking. Most decorations are exactly this; the ones that do something extend it.
  */
 public class DecorBlock extends Block {
     public static final IntegerProperty ROTATION = BlockStateProperties.ROTATION_16;
@@ -52,7 +52,21 @@ public class DecorBlock extends Block {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return this.defaultBlockState().setValue(ROTATION, RotationSegment.convertToSegment(context.getRotation() + 180.0f));
+        Player player = context.getPlayer();
+        boolean angled = player != null && player.isShiftKeyDown();
+        return this.defaultBlockState().setValue(ROTATION, placedRotation(context.getRotation(), angled));
+    }
+
+    /**
+     * The rotation a decoration gets when placed by someone looking along {@code yaw}: it faces them, squared up
+     * with the block grid, or at any of the 16 angles when {@code angled} (placing while sneaking).
+     */
+    public static int placedRotation(float yaw, boolean angled) {
+        int segment = RotationSegment.convertToSegment(yaw + 180.0f);
+        if (angled) {
+            return segment;
+        }
+        return Math.floorMod(Math.round((yaw + 180.0f) / 90.0f), 4) * 4;
     }
 
     /** Anything you could stand on will hold a decoration. */

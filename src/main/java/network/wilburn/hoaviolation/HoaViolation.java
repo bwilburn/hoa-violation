@@ -67,6 +67,7 @@ import network.wilburn.hoaviolation.entity.InspectorEntity;
 import network.wilburn.hoaviolation.entity.SeatEntity;
 import network.wilburn.hoaviolation.item.FlockItem;
 import network.wilburn.hoaviolation.item.MowerItem;
+import network.wilburn.hoaviolation.item.WardrobeItem;
 import network.wilburn.hoaviolation.item.NoticeItem;
 import network.wilburn.hoaviolation.item.OutfitItem;
 import network.wilburn.hoaviolation.net.HoaNetwork;
@@ -207,8 +208,8 @@ public class HoaViolation {
     public static final DeferredItem<OutfitItem> OUTFIT_SUPERHERO = outfit(GooseBlock.Outfit.SUPERHERO);
     public static final DeferredItem<OutfitItem> OUTFIT_GRADUATE = outfit(GooseBlock.Outfit.GRADUATE);
     public static final DeferredItem<OutfitItem> OUTFIT_BEACH_DAY = outfit(GooseBlock.Outfit.BEACH_DAY);
-    public static final DeferredItem<Item> SEASONAL_WARDROBE = item("seasonal_wardrobe",
-            () -> new Item(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<WardrobeItem> SEASONAL_WARDROBE = item("seasonal_wardrobe",
+            () -> new WardrobeItem(new Item.Properties().stacksTo(16)));
     public static final DeferredItem<MowerItem> PUSH_MOWER = item("push_mower",
             () -> new MowerItem(new Item.Properties().durability(600)));
     public static final DeferredItem<NoticeItem> VIOLATION_NOTICE = ITEMS.register("violation_notice",

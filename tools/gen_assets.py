@@ -485,6 +485,21 @@ flat_item('push_mower', 'Push Mower', [
     "..KKK...........",
     "................",
     "................"], {'K': '2a2a2e', 'W': 'c9a36b', 'G': '2e7d32', 'S': 'c9ced6', 'R': 'c0392b'})
+# The mower in a hand is drawn by the game code (client/MowerRender): body, wheels and reel, so the last two can turn.
+# While the player is pushing it, the held sprite is shrunk to nothing; in the hotbar and on the ground it stays.
+_mower_parts = [('push_mower_body', C.held_mower_body()), ('push_mower_wheels', C.held_mower_wheels()),
+                ('push_mower_reel', C.held_mower_reel())]
+_mower_cols = palette_of([m for _, m in _mower_parts])
+write_texture('push_mower_parts', _mower_cols)
+for _name, _m in _mower_parts:
+    write_model(_name, _m, 'push_mower_parts', _mower_cols, rot16=False)
+dump(ASSETS / 'models/item/push_mower.json', {
+    'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{MOD}:item/push_mower'},
+    'overrides': [{'predicate': {f'{MOD}:pushing': 1}, 'model': f'{MOD}:item/push_mower_pushing'}]})
+dump(ASSETS / 'models/item/push_mower_pushing.json', {
+    'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{MOD}:item/push_mower'},
+    'display': {ctx: {'scale': [0, 0, 0]} for ctx in
+                ('thirdperson_righthand', 'thirdperson_lefthand', 'firstperson_righthand', 'firstperson_lefthand')}})
 flat_item('violation_notice', 'Violation Notice', [
     "................",
     "...RRRRRRRRRR...",
@@ -678,7 +693,9 @@ LANG.update({
     f'entity.{MOD}.inspector': 'HOA Inspector',
     f'entity.{MOD}.seat': 'Seat',
     f'message.{MOD}.honk': 'Honk!',
-    f'message.{MOD}.goose_seasonal': 'The goose will dress itself for the season',
+    f'message.{MOD}.goose_seasonal': 'Dressed for %s: %s. The goose changes its own outfit every month.',
+    f'message.{MOD}.wardrobe_hint': 'Right-click a porch goose with the wardrobe',
+    f'message.{MOD}.wardrobe_already': 'This goose already dresses itself. %s: %s',
     f'message.{MOD}.planter_wrong': 'Only flowers, saplings, mushrooms and cactus fit in a planter',
     f'message.{MOD}.tires_full': 'Three tires is as high as they stack',
     f'message.{MOD}.mailbox_claimed': 'Lot claimed: %s blocks in every direction from this mailbox',
@@ -710,7 +727,21 @@ LANG.update({
     f'tooltip.{MOD}.flock': 'Places three flamingos',
     f'tooltip.{MOD}.notice': 'Use to read',
     f'tooltip.{MOD}.mower': 'Hold it and walk through tall grass',
+    f'tooltip.{MOD}.wardrobe': 'Right-click a porch goose with this',
+    f'tooltip.{MOD}.wardrobe.monthly': 'It changes its own outfit every month',
+    f'tooltip.{MOD}.wardrobe.now': '%s: %s',
+    **{f'month.{MOD}.{i + 1}': m for i, m in enumerate(['January', 'February', 'March', 'April', 'May', 'June', 'July',
+                                                        'August', 'September', 'October', 'November', 'December'])},
+    **{f'outfit.{MOD}.{k}': v for k, v in {
+        'none': 'nothing', 'rain_slicker': 'rain slicker', 'santa_suit': 'Santa suit', 'witch': 'witch costume',
+        'bunny': 'bunny costume', 'pilgrim': 'pilgrim outfit', 'superhero': 'superhero suit', 'graduate': 'graduation gown',
+        'beach_day': 'beach shirt', 'pumpkin': 'pumpkin', 'leather_cap': 'leather cap', 'banner_cape': 'banner cape'}.items()},
     f'{MOD}.configuration.title': 'HOA Violation',
+    f'command.{MOD}.disabled': 'The HOA is turned off in the server settings',
+    f'command.{MOD}.no_lot': 'You aren\'t standing on anyone\'s lot',
+    f'command.{MOD}.inspected': 'Inspected %s\'s lot: tackiness %s (notices at %s), lawn %s%% overgrown (notices over %s%%). %s',
+    f'command.{MOD}.notice': 'Notice issued.',
+    f'command.{MOD}.clean': 'No violations.',
 })
 SUBTITLES = {
     'goose_honk': 'Goose honks', 'toilet_flush': 'Toilet flushes', 'blower_loop': 'Blower hums', 'inflate': 'Inflatable fills',

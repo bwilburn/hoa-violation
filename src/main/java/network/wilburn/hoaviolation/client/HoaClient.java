@@ -2,14 +2,20 @@ package network.wilburn.hoaviolation.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.NoopRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.component.DyedItemColor;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 import network.wilburn.hoaviolation.HoaViolation;
@@ -29,6 +35,24 @@ public class HoaClient {
         modBus.addListener(HoaClient::blockColors);
         modBus.addListener(HoaClient::itemColors);
         NeoForge.EVENT_BUS.addListener(HoaClient::clientTick);
+        // pushing the mower
+        modBus.addListener(MowerRender::registerModels);
+        modBus.addListener(HoaClient::addLayers);
+        modBus.addListener((RegisterClientExtensionsEvent event) ->
+                event.registerItem(MowerRender.EXTENSIONS, HoaViolation.PUSH_MOWER.get()));
+        modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() ->
+                ItemProperties.register(HoaViolation.PUSH_MOWER.get(),
+                        ResourceLocation.fromNamespaceAndPath(HoaViolation.MODID, "pushing"),
+                        (stack, level, entity, seed) -> MowerRender.pushingProperty(stack, entity))));
+        NeoForge.EVENT_BUS.addListener(MowerRender::onRenderHand);
+    }
+
+    private static void addLayers(EntityRenderersEvent.AddLayers event) {
+        for (PlayerSkin.Model skin : event.getSkins()) {
+            if (event.getSkin(skin) instanceof PlayerRenderer renderer) {
+                renderer.addLayer(new MowerRender.Layer(renderer));
+            }
+        }
     }
 
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {

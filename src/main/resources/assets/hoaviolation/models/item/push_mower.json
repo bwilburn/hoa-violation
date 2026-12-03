@@ -1,1 +1,1 @@
-{"parent":"minecraft:item/generated","textures":{"layer0":"hoaviolation:item/push_mower"}}
+{"parent":"minecraft:item/generated","textures":{"layer0":"hoaviolation:item/push_mower"},"overrides":[{"predicate":{"hoaviolation:pushing":1},"model":"hoaviolation:item/push_mower_pushing"}]}

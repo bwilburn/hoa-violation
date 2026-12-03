@@ -113,3 +113,58 @@ MODELS = {
     'hoa-mower': (mower, 16, 16, 34),
     'hoa-lawn': (lawn_stages, 48, 16, 24),
 }
+
+
+# --- the push mower as it is held: three parts so the wheels and the reel can turn.
+# Pixels as in a block model, y up, the handle behind (z < 0) and the deck ahead. The wheels and reel turn about
+# y = 3, z = 12. The grips sit at x 1-3 and 13-15, y 16, z -1: where the player's hands are with arms out at 52 degrees.
+MOWER_AXLE = (3, 12)
+
+
+def held_mower_body():
+    m = M(); GREEN = '2e7d32'; DARK = '1b5e20'; METAL = '6b6f75'; GRIP = '1c1c20'
+    for x in (3, 12):                                    # side plates over the ends of the reel
+        for y in range(0, 6):
+            for z in range(9, 15):
+                if (y + .5 - 3) ** 2 + (z + .5 - 12) ** 2 <= 3.3 ** 2:
+                    m.set(x, y, z, GREEN)
+        m.set(x, 2, 11, METAL); m.set(x, 3, 11, METAL); m.set(x, 2, 12, METAL); m.set(x, 3, 12, METAL)
+    m.box(3, 6, 10, 13, 7, 14, GREEN)                    # hood over the reel
+    m.box(3, 5, 9, 13, 6, 10, DARK); m.box(3, 5, 14, 13, 6, 15, DARK)
+    m.box(4, 0, 7, 12, 1, 8, '9aa0a6')                   # rear roller
+    m.box(3, 1, 7, 4, 2, 10, METAL); m.box(12, 1, 7, 13, 2, 10, METAL)
+    for i in range(10):                                  # the handle rails rise toward the grips
+        m.set(3, 6 + i, 9 - i, METAL); m.set(12, 6 + i, 9 - i, METAL)
+    m.box(1, 16, -1, 15, 17, 0, METAL)                   # cross bar
+    m.box(1, 16, -1, 4, 17, 0, GRIP); m.box(12, 16, -1, 15, 17, 0, GRIP)
+    m.box(4, 10, 5, 12, 11, 6, METAL)                    # brace between the rails
+    return m
+
+
+def held_mower_wheels():
+    m = M(); ay, az = MOWER_AXLE
+    for x in (1, 2, 13, 14):
+        for y in range(0, 6):
+            for z in range(9, 15):
+                d = math.hypot(y + .5 - ay, z + .5 - az)
+                if d > 3.2:
+                    continue
+                c = '2a2a2e' if d > 1.6 else '55534a'
+                outer = x in (1, 14)
+                if outer and d <= 0.8:
+                    c = 'e02b2b'                          # hub
+                elif outer and y + .5 > ay and abs(z + .5 - az) < 0.6 and d <= 2.6:
+                    c = 'f2c230'                          # a spoke, so the turning shows
+                m.set(x, y, z, c)
+    return m
+
+
+def held_mower_reel():
+    m = M(); ay, az = MOWER_AXLE
+    for x in range(4, 12):
+        m.set(x, 2, 11, '55534a'); m.set(x, 2, 12, '55534a'); m.set(x, 3, 11, '55534a'); m.set(x, 3, 12, '55534a')
+        for k in range(4):                               # four blades, twisted along the reel
+            a = math.radians(k * 90 + (x - 4) * 14)
+            for r in (1.7, 2.6):
+                m.set(x, math.floor(ay + r * math.sin(a)), math.floor(az + r * math.cos(a)), 'c9ced6' if r > 2 else '9aa0a6')
+    return m

@@ -1,0 +1,13 @@
+{
+    "entries": [
+        {
+            "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+            "name": "HOAVIOLATION_PUSH_MOWER",
+            "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+            "parameters": {
+                "class": "network/wilburn/hoaviolation/client/MowerPose",
+                "field": "PUSHING"
+            }
+        }
+    ]
+}

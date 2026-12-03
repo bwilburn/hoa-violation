@@ -14,6 +14,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Phantom;
@@ -40,6 +41,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import network.wilburn.hoaviolation.GameEvents;
+import network.wilburn.hoaviolation.Config;
 import network.wilburn.hoaviolation.HoaViolation;
 import network.wilburn.hoaviolation.block.CouchBlock;
 import network.wilburn.hoaviolation.block.DecorBlock;
@@ -705,5 +707,81 @@ public class HoaTests {
         helper.assertTrue(gnomes > 20 && gnomes < 200, "about one village chest in five should hold a gnome; got "
                 + gnomes + " in " + chests);
         helper.succeed();
+    }
+
+    // --- added with the mower pose -------------------------------------------------------
+
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void decorationsSquareUpUnlessSneaking(GameTestHelper helper) {
+        // yaw 0 looks south, so a decoration placed then faces north (rotation 8)
+        int[][] squared = {{0, 8}, {30, 8}, {50, 12}, {90, 12}, {-90, 4}, {180, 0}, {-170, 0}, {-135, 4}};
+        for (int[] c : squared) {
+            int got = DecorBlock.placedRotation(c[0], false);
+            helper.assertTrue(got == c[1], "yaw " + c[0] + " should square up to " + c[1] + ", got " + got);
+        }
+        helper.assertTrue(DecorBlock.placedRotation(30, true) == 9, "sneaking keeps the in-between angle");
+        // and through real placement
+        ServerPlayer p = player(helper);
+        p.setYRot(30.0f);
+        ItemStack flamingo = new ItemStack(HoaViolation.FLAMINGO.get());
+        BlockPlaceContext context = new BlockPlaceContext(p, InteractionHand.MAIN_HAND, flamingo, hit(helper, new BlockPos(4, 1, 4)));
+        BlockState state = HoaViolation.FLAMINGO.get().getStateForPlacement(context);
+        helper.assertTrue(state != null && state.getValue(DecorBlock.ROTATION) == 8, "placed standing up: squared to the grid");
+        p.setShiftKeyDown(true);
+        state = HoaViolation.FLAMINGO.get().getStateForPlacement(
+                new BlockPlaceContext(p, InteractionHand.MAIN_HAND, flamingo, hit(helper, new BlockPos(4, 1, 4))));
+        helper.assertTrue(state != null && state.getValue(DecorBlock.ROTATION) == 9, "placed sneaking: at an angle");
+        helper.succeed();
+    }
+
+    @GameTest(template = "lawn", skyAccess = true)
+    public static void mowerCutsWhereTheReelIs(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer p = player(helper);       // standing at (1.5, 2, 1.5)
+        p.setYRot(0.0f);                       // facing south, +z
+        ItemStack mower = new ItemStack(HoaViolation.PUSH_MOWER.get());
+        p.setItemInHand(InteractionHand.MAIN_HAND, mower);
+        BlockPos ahead = new BlockPos(1, 2, 3);
+        BlockPos behind = new BlockPos(1, 2, 0);
+        helper.setBlock(ahead, Blocks.SHORT_GRASS);
+        helper.setBlock(behind, Blocks.SHORT_GRASS);
+        p.tickCount = 0;
+        mower.getItem().inventoryTick(mower, level, p, p.getInventory().selected, true);
+        helper.assertTrue(helper.getBlockState(ahead).isAir(), "the grass ahead, under the reel, is cut");
+        helper.assertTrue(helper.getBlockState(behind).is(Blocks.SHORT_GRASS), "the grass behind the player is not");
+        helper.assertTrue(mower.getDamageValue() == 1, "cutting wears the mower");
+        helper.succeed();
+    }
+
+    @GameTest(template = "lawn", skyAccess = true, timeoutTicks = 1000)
+    public static void inspectCommandInspectsTheLotYouAreOn(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer p = player(helper);
+        BlockPos box = new BlockPos(4, 2, 4);
+        helper.setBlock(box, HoaViolation.MAILBOX.get());
+        MailboxBlockEntity mailbox = helper.getBlockEntity(box);
+        mailbox.setOwner(p);
+        helper.setBlock(new BlockPos(2, 2, 2), HoaViolation.MINECART_ON_BLOCKS.get());
+        helper.setBlock(new BlockPos(6, 2, 2), HoaViolation.MINECART_ON_BLOCKS.get());
+        helper.setBlock(new BlockPos(2, 2, 6), HoaViolation.TOILET_PLANTER.get());
+        helper.setBlock(new BlockPos(6, 2, 6), HoaViolation.INFLATABLE_TURKEY.get());
+        helper.setBlock(new BlockPos(4, 2, 6), HoaViolation.INFLATABLE_SNOWMAN.get());
+        var commands = level.getServer().getCommands().getDispatcher();
+        var source = level.getServer().createCommandSourceStack().withLevel(level).withSuppressedOutput();
+        // a small lot, so the command can't reach the lots of the tests next door
+        int radius = Config.LOT_RADIUS.get();
+        Config.LOT_RADIUS.set(3);
+        try {
+            int far = commands.execute("hoa inspect", source.withPosition(helper.absoluteVec(new Vec3(4.5, 60.0, 4.5))));
+            helper.assertTrue(far == 0, "high above the lot is nobody's lot");
+            int here = commands.execute("hoa inspect", source.withPosition(helper.absoluteVec(new Vec3(3.5, 2.0, 3.5))));
+            helper.assertTrue(here == 1, "standing on the lot inspects it: " + here);
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the command failed: " + e.getMessage());
+        } finally {
+            Config.LOT_RADIUS.set(radius);
+        }
+        helper.succeedWhen(() -> helper.assertTrue(mailbox.pendingCount() == 1 && helper.getBlockState(box).getValue(MailboxBlock.FLAG),
+                "waiting for the notice the command brought"));
     }
 }
