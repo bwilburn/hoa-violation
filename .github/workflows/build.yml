@@ -70,15 +70,25 @@ jobs:
 
       - name: Publish the jar to the dist branch
         if: github.ref == 'refs/heads/main'
+        # Each jar is a new commit on top of the last, never a force-push: the modpack downloads a jar
+        # from a pinned dist commit, and that commit has to stay in the branch's history.
         run: |
-          mkdir -p /tmp/dist && cp build/libs/*.jar /tmp/dist/
+          remote="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          if ! git clone -q --branch dist --single-branch "$remote" /tmp/dist; then
+            mkdir -p /tmp/dist && git -C /tmp/dist init -q -b dist
+          fi
           cd /tmp/dist
-          git init -q -b dist
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
+          git rm -q --ignore-unmatch '*.jar'
+          cp "$GITHUB_WORKSPACE"/build/libs/*.jar .
           git add -A
-          git commit -q -m "Jar from ${GITHUB_SHA::10}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dist
+          if git diff --cached --quiet; then
+            echo "The jar is unchanged; nothing to publish."
+          else
+            git commit -q -m "Jar from ${GITHUB_SHA::10}"
+            git push "$remote" dist
+          fi
 
       # The results of every run, good or bad, so they can be read with a plain git fetch.
       - name: Publish the run's results to the ci branch
