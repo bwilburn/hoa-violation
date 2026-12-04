@@ -1,0 +1,5 @@
+		HOA Violation 1.0.0 (hoaviolation)
+[04Dec2026 01:15:14.081] [Render thread/INFO] [net.neoforged.neoforge.gametest.GameTestHooks/]: Enabled Gametest Namespaces: [hoaviolation]
+[04Dec2026 01:15:14.283] [Render thread/ERROR] [com.mojang.text2speech.Narrator/]: Error while loading the narrator
+[04Dec2026 01:15:14.310] [Render thread/INFO] [net.minecraft.server.packs.resources.ReloadableResourceManager/]: Reloading ResourceManager: vanilla, mod_resources, mod/hoaviolation, mod/neoforge
+[04Dec2026 01:15:18.841] [Render thread/ERROR] [net.minecraft.client.sounds.SoundEngine/SOUNDS]: Error starting SoundSystem. Turning off sounds & music
